@@ -1,6 +1,6 @@
 import { HALF_LENGTH, HALF_WIDTH, PLAYER, VIEW } from '../config';
 import { chargePower } from '../sim/actions';
-import { isOnTheFloor, jumpLiftOf, STANDING_SPEED } from '../sim/player';
+import { isDivingHigh, isOnTheFloor, jumpLiftOf, STANDING_SPEED } from '../sim/player';
 import type { SquadPlayer } from '../sim/attributes';
 import {
   attackDirection,
@@ -327,6 +327,8 @@ function facingOnScreen(facing: number): number {
 }
 
 function animationFrame(player: Player): number {
+  // A keeper's dive: springing up for a high shot, stretched out on the grass otherwise.
+  if (player.action === 'dive') return isDivingHigh(player) ? FRAME.dive : FRAME.landed;
   if (isOnTheFloor(player)) return FRAME.slide;
   if (player.kickTimer > 0 || player.action === 'standingTackle') return FRAME.kick;
   if (Math.hypot(player.vel.x, player.vel.y) < STANDING_SPEED) return FRAME.idle;

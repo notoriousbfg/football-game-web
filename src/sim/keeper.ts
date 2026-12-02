@@ -62,7 +62,7 @@ export function updateKeeper(world: World, keeper: Player, dt: number): void {
     // going to be enough. Otherwise stay level with the ball.
     const arrivalY = live ? whereShotArrives(ball, lineX) : null;
     if (arrivalY !== null && shouldDive(world, keeper, arrivalY)) {
-      startDive(keeper, arrivalY);
+      startDive(keeper, ball, arrivalY);
       return;
     }
     target.x = lineX;
@@ -128,10 +128,16 @@ function shouldDive(world: World, keeper: Player, arrivalY: number): boolean {
   return onTarget && outOfReach && hasReacted && shotArrivesIn <= KEEPER.diveTime;
 }
 
-function startDive(keeper: Player, arrivalY: number): void {
+function startDive(keeper: Player, ball: Ball, arrivalY: number): void {
   const side = arrivalY > keeper.pos.y ? 1 : -1;
   keeper.action = 'dive';
   keeper.actionTime = 0;
+
+  // How high the shot will be when it gets here decides what kind of dive it is.
+  const time = shotArrivesIn;
+  const arrivalHeight = ball.pos.z + ball.vel.z * time - 0.5 * BALL.gravity * time * time;
+  keeper.diveHeight = Math.max(0, arrivalHeight);
+
   keeper.vel.x = 0;
   keeper.vel.y = side * KEEPER.diveSpeed;
   keeper.facing = (side * Math.PI) / 2;

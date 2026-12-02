@@ -69,6 +69,8 @@ export interface Player {
   /** The committed move this player is in the middle of, and how long it has lasted. */
   action: 'none' | 'standingTackle' | 'slideTackle' | 'dive' | 'jump';
   actionTime: number;
+  /** How high the shot a keeper is diving for will arrive, in metres. */
+  diveHeight: number;
   /** Seconds left during which the player can't move or touch the ball (just been tackled). */
   stunTimer: number;
 }

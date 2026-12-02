@@ -28,7 +28,7 @@ export const PLAYER_SPRITE = { width: 28, height: 46, anchorX: 14, anchorY: 44 }
 const HEADROOM = 3;
 
 /** Index into `PlayerSprites.frames`. */
-export const FRAME = { idle: 0, run: 1, runFrames: 4, kick: 5, slide: 6 } as const;
+export const FRAME = { idle: 0, run: 1, runFrames: 4, kick: 5, slide: 6, dive: 7, landed: 8 } as const;
 
 /** Index into `PlayerSprites`: which way the body points on screen. */
 export const FACING = { frontRight: 0, frontLeft: 1, backRight: 2, backLeft: 3 } as const;
@@ -121,6 +121,16 @@ export function createPlayerSprites(kit: Kit, look: Appearance, shirtNumber: num
   sprites[FACING.frontLeft].push(mirror(slide));
   sprites[FACING.backRight].push(slideFromBehind);
   sprites[FACING.backLeft].push(mirror(slideFromBehind));
+
+  // A keeper's dive: in the air, then stretched out on the grass.
+  for (const paint of [paintDive, paintLanded]) {
+    const front = paint(paints, false);
+    const back = paint(paints, true);
+    sprites[FACING.frontRight].push(front);
+    sprites[FACING.frontLeft].push(mirror(front));
+    sprites[FACING.backRight].push(back);
+    sprites[FACING.backLeft].push(mirror(back));
+  }
 
   return sprites;
 }
@@ -336,6 +346,99 @@ function paintSlide(paints: Paints, fromBehind: boolean): Sprite {
     rect(5, 22, 1, 2, COLOURS.eye);
     rect(7, 22, 1, 2, COLOURS.eye);
   }
+
+  addOutline(ctx, COLOURS.outline);
+  return canvas;
+}
+
+/**
+ * Paints a goalkeeper in mid-dive, flying up and to the right: boots low on
+ * the left, body rising, both gloves reaching for the top corner. The
+ * renderer lifts the whole picture off the grass by the height of the dive.
+ */
+function paintDive(paints: Paints, fromBehind: boolean): Sprite {
+  const { canvas, ctx, rect, mix } = startSprite();
+  const { shirt, shorts, socks, skin, hair, boots } = paints;
+
+  // Trailing leg, lower and further back, in shadow.
+  rect(0, 37, 3, 3, boots.dark);
+  rect(2, 36, 4, 3, socks.dark);
+  rect(5, 35, 3, 3, skin.dark);
+
+  // Leading leg, bent a little at the knee.
+  rect(2, 33, 3, 3, boots.base);
+  rect(2, 33, 1, 1, boots.light);
+  rect(4, 32, 4, 3, socks.base);
+  rect(4, 32, 1, 3, paints.trim);
+  rect(7, 31, 3, 4, skin.base);
+
+  // Hips, then the body climbing a step at a time.
+  rect(9, 29, 4, 7, shorts.base);
+  rect(9, 34, 4, 2, shorts.dark);
+  rect(12, 27, 3, 8, shirt.base);
+  rect(14, 25, 3, 8, shirt.base);
+  rect(16, 23, 2, 8, shirt.base);
+  rect(12, 27, 3, 1, shirt.light);
+  rect(14, 25, 3, 1, shirt.light);
+  rect(16, 23, 2, 1, shirt.light);
+  rect(12, 33, 3, 2, shirt.dark);
+  rect(14, 31, 3, 2, shirt.dark);
+  mix(16, 29, 2, 2, shirt.base, shirt.dark);
+
+  // Head tucked between the arms.
+  rect(17, 18, 5, 6, skin.base);
+  if (paints.hairStyle !== 'bald') {
+    rect(17, 18, 5, 2, hair.base);
+    rect(17, 18, fromBehind ? 5 : 2, fromBehind ? 5 : 4, hair.base);
+  }
+  if (!fromBehind) rect(20, 21, 1, 2, COLOURS.eye);
+
+  // Both arms at full stretch, the far one in shadow, gloves on the end.
+  rect(18, 24, 3, 2, shirt.dark);
+  rect(20, 22, 3, 2, skin.dark);
+  rect(22, 19, 3, 3, COLOURS.gloveShade);
+  rect(18, 16, 2, 2, shirt.base);
+  rect(20, 14, 2, 3, skin.base);
+  rect(22, 11, 3, 4, COLOURS.glove);
+
+  addOutline(ctx, COLOURS.outline);
+  return canvas;
+}
+
+/**
+ * Paints a goalkeeper after the dive, or diving low: stretched flat along
+ * the grass, gloves leading to the right.
+ */
+function paintLanded(paints: Paints, fromBehind: boolean): Sprite {
+  const { canvas, ctx, rect, mix } = startSprite();
+  const { shirt, shorts, socks, skin, hair, boots } = paints;
+
+  // Legs trailing out behind, one drawn above the other.
+  rect(0, 33, 3, 3, boots.dark);
+  rect(2, 33, 5, 3, socks.dark);
+  rect(0, 37, 3, 3, boots.base);
+  rect(2, 37, 5, 3, socks.base);
+  rect(2, 37, 1, 3, paints.trim);
+  rect(6, 34, 3, 6, skin.base);
+
+  rect(8, 33, 4, 7, shorts.base);
+  rect(8, 38, 4, 2, shorts.dark);
+
+  rect(11, 32, 7, 8, shirt.base);
+  rect(11, 32, 7, 1, shirt.light);
+  rect(11, 38, 7, 2, shirt.dark);
+  mix(11, 37, 7, 1, shirt.base, shirt.dark);
+
+  // Head, with both arms reaching past it.
+  rect(17, 33, 5, 6, skin.base);
+  if (paints.hairStyle !== 'bald') {
+    rect(17, 33, 5, 2, hair.base);
+    rect(17, 33, fromBehind ? 5 : 2, fromBehind ? 6 : 4, hair.base);
+  }
+  if (!fromBehind) rect(20, 36, 1, 2, COLOURS.eye);
+  rect(15, 30, 4, 2, shirt.base);
+  rect(19, 30, 3, 2, skin.base);
+  rect(22, 29, 3, 4, COLOURS.glove);
 
   addOutline(ctx, COLOURS.outline);
   return canvas;

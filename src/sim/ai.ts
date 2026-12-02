@@ -128,9 +128,13 @@ export function planTeam(world: World, team: TeamId): void {
     nearest.goTo.y = ball.pos.y;
 
     // Chasing someone who is getting away: sprint, then ease off on arrival.
-    const away = Math.hypot(ball.pos.x - nearest.pos.x, ball.pos.y - nearest.pos.y);
+    // Someone standing on the ball or coming towards them is closed down at a run.
+    const away = Math.hypot(ball.pos.x - nearest.pos.x, ball.pos.y - nearest.pos.y) || 1;
+    const fleeingAt =
+      (ball.owner.vel.x * (ball.pos.x - nearest.pos.x) + ball.owner.vel.y * (ball.pos.y - nearest.pos.y)) / away;
     const farEnough = away >= (nearest.sprinting ? AI.pressSprintUntil : AI.pressSprintDistance);
-    nearest.sprintRun = farEnough && !nearest.exhausted && nearest !== world.controlled;
+    nearest.sprintRun =
+      farEnough && fleeingAt >= AI.pressSprintWhenFleeing && !nearest.exhausted && nearest !== world.controlled;
   }
 }
 

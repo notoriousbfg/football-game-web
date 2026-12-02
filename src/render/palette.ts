@@ -21,6 +21,9 @@ export const COLOURS = {
   boardLip: 'rgba(0, 0, 0, 0.35)',
   boardText: '#e6e2d6',
   goalFrame: '#e8e8e2',
+  /** A diving keeper's gloves. */
+  glove: '#e4e2d4',
+  gloveShade: '#b9b7aa',
   goalFrameShade: '#a9adb3',
   net: 'rgba(235, 238, 230, 0.36)',
   netFill: 'rgba(235, 238, 230, 0.06)',

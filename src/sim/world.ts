@@ -78,6 +78,7 @@ export function createWorld(userClub: ClubId = CLUB_IDS[0], opponent?: ClubId): 
       distanceRun: 0,
       action: 'none',
       actionTime: 0,
+      diveHeight: 0,
       stunTimer: 0,
     });
   };

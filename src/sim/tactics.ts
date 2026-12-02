@@ -65,7 +65,7 @@ export const STYLES = {
     highestBackLine: 54,
     ballSide: 0.35,
     pressers: 2,
-    pressLine: 85,
+    pressLine: 75,
     counterPressTime: 0,
     counterPressers: 0,
   },
@@ -73,6 +73,8 @@ export const STYLES = {
   /**
    * Counterpressing: stay tight around the ball so that the moment it is
    * lost, several players can swarm it and win it straight back.
+   * Once that first rush is over only one player keeps closing the ball
+   * down, and nobody does deep in the other team's own third.
    */
   counterpress: {
     attackSpan: 44,
@@ -83,10 +85,10 @@ export const STYLES = {
     defendWidth: 0.55,
     highestBackLine: 46,
     ballSide: 0.5,
-    pressers: 2,
-    pressLine: 105,
-    counterPressTime: 5,
-    counterPressers: 4,
+    pressers: 1,
+    pressLine: 80,
+    counterPressTime: 4,
+    counterPressers: 3,
   },
 
   /**

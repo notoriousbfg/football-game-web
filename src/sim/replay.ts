@@ -19,7 +19,7 @@ import type { Player, World } from './types';
  */
 
 /** What is stored for each player in each frame. */
-const PLAYER_FIELDS = 9;
+const PLAYER_FIELDS = 10;
 /** The ball's x, y and z come after the players. */
 const BALL_FIELDS = 3;
 
@@ -94,6 +94,7 @@ export function record(world: World, dt: number): void {
     frames[at++] = player.actionTime;
     frames[at++] = player.kickTimer;
     frames[at++] = player.distanceRun;
+    frames[at++] = player.diveHeight;
   }
   frames[at++] = world.ball.pos.x;
   frames[at++] = world.ball.pos.y;
@@ -175,6 +176,7 @@ function showFrame(world: World, frame: number, blend: number): void {
     player.actionTime = frames[at + 6];
     player.kickTimer = frames[at + 7];
     player.distanceRun = frames[at + 8];
+    player.diveHeight = frames[at + 9];
     at += PLAYER_FIELDS;
     next += PLAYER_FIELDS;
   }

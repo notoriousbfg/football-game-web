@@ -31,10 +31,17 @@ const NET_SPACING = 0.45;
 const LINE_WIDTH = 0.14;
 const FRAME_WIDTH = 0.13;
 /** Half the width of the shadow under a player and under the ball, in metres. */
-const PLAYER_SHADOW = 0.42;
+const PLAYER_SHADOW = 0.6;
 const BALL_SHADOW = 0.16;
 /** The stands in this view have a second, steeper tier, this much higher and further back than the first. */
 const UPPER_TIER = { rise: 16, depth: 12 } as const;
+/**
+ * Players are painted small for the match view, where it helps the pitch
+ * feel big: about a metre tall beside a 2.44 metre goal. Seen from behind
+ * the shot that looks wrong, so here they are drawn this much larger, which
+ * makes them life-size against the goal.
+ */
+const PLAYER_SIZE = 1.7;
 /** Thickness of the ball's trail, in metres. */
 const TRAIL_WIDTH = 0.1;
 
@@ -75,7 +82,7 @@ export class ShotView {
     const { ctx, camera } = this;
     const { shotFrom, goalX } = world.recorder;
     const end = Math.sign(goalX);
-    camera.standBehind(shotFrom.x, shotFrom.y, goalX);
+    camera.follow(shotFrom.x, shotFrom.y, goalX, world.ball.pos.x, world.ball.pos.y);
 
     ctx.fillStyle = COLOURS.backdrop;
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -236,7 +243,7 @@ export class ShotView {
 
     const sprite = this.spriteOf(player, facing);
     const lift = jumpLiftOf(player);
-    this.drawSprite(sprite, player.pos.x, player.pos.y, lift, PLAYER_SPRITE.anchorX, PLAYER_SPRITE.anchorY);
+    this.drawSprite(sprite, player.pos.x, player.pos.y, lift, PLAYER_SPRITE.anchorX, PLAYER_SPRITE.anchorY, PLAYER_SIZE);
   }
 
   /** Notes where the ball is, and forgets where it was more than REPLAY.trailTime ago. */
@@ -274,10 +281,18 @@ export class ShotView {
    * Draws a sprite standing at a point, sized for its distance. Sprites are
    * painted at VIEW.pixelsPerMetre, so that is what "life size" means.
    */
-  private drawSprite(sprite: Sprite, x: number, y: number, z: number, anchorX: number, anchorY: number): void {
+  private drawSprite(
+    sprite: Sprite,
+    x: number,
+    y: number,
+    z: number,
+    anchorX: number,
+    anchorY: number,
+    size = 1,
+  ): void {
     const { spot } = this;
     if (!this.camera.project(x, y, z, spot)) return;
-    const scale = spot.pixelsPerMetre / VIEW.pixelsPerMetre;
+    const scale = (spot.pixelsPerMetre / VIEW.pixelsPerMetre) * size;
     this.ctx.drawImage(
       sprite,
       Math.round(spot.x - anchorX * scale),

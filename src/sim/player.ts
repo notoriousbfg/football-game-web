@@ -77,10 +77,25 @@ export function facePoint(player: Player, point: Vec2, dt: number): void {
 }
 
 /** Sliding or diving: committed to a direction and not on their feet. */
-/** How far off the ground a jumping keeper is right now, in metres. */
+/** How far off the ground a jumping or diving keeper is right now, in metres. */
 export function jumpLiftOf(player: Player): number {
-  if (player.action !== 'jump') return 0;
-  return KEEPER.jumpHeight * Math.sin((Math.PI * player.actionTime) / KEEPER.jumpDuration);
+  if (player.action === 'jump') {
+    return KEEPER.jumpHeight * Math.sin((Math.PI * player.actionTime) / KEEPER.jumpDuration);
+  }
+  if (isDivingHigh(player)) {
+    const peak = clamp(player.diveHeight - KEEPER.stretchReach, 0, KEEPER.maxDiveLift);
+    return peak * Math.sin((Math.PI * player.actionTime) / KEEPER.diveAirTime);
+  }
+  return 0;
+}
+
+/** Is this keeper in the upward part of a dive for a high shot (as opposed to going down for a low one, or already landed)? */
+export function isDivingHigh(player: Player): boolean {
+  return (
+    player.action === 'dive' &&
+    player.diveHeight >= KEEPER.lowDiveBelow &&
+    player.actionTime < KEEPER.diveAirTime
+  );
 }
 
 export function isOnTheFloor(player: Player): boolean {

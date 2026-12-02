@@ -250,7 +250,12 @@ function gatherLooseBall(world: World): void {
 
     // Cutting out an opponent's pass takes anticipation: good interceptors reach further.
     const intercepting = ball.lastKicker !== null && ball.lastKicker.team !== player.team;
-    const reach = intercepting ? interceptReachOf(player) : BALL.controlRadius;
+    let reach = intercepting ? interceptReachOf(player) : BALL.controlRadius;
+    // But not off the passer's toe, and not once it has gone past them:
+    // then the ball has to hit them.
+    if (intercepting && (ball.looseFor < BALL.releaseTime || hasGonePast(ball, player))) {
+      reach = PLAYER.bodyRadius;
+    }
 
     const distance = Math.hypot(ball.pos.x - player.pos.x, ball.pos.y - player.pos.y);
     if (distance <= reach && distance < nearestDistance) {
@@ -260,6 +265,12 @@ function gatherLooseBall(world: World): void {
   }
 
   if (nearest) giveBall(world, nearest);
+}
+
+/** Is the ball travelling away from this player, having already gone by? */
+function hasGonePast(ball: Ball, player: Player): boolean {
+  const towardsPlayer = ball.vel.x * (player.pos.x - ball.pos.x) + ball.vel.y * (player.pos.y - ball.pos.y);
+  return towardsPlayer < 0;
 }
 
 /**

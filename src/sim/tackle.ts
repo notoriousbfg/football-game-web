@@ -89,9 +89,11 @@ function isBehind(owner: Player, tackler: Player): boolean {
   return angleBetween(owner.facing, towardsTackler) > TACKLE.behindArc;
 }
 
-/** Can `tackler` get at the ball: it is low, close, and not a team-mate's or safely in a keeper's hands? */
+/** Can `tackler` get at the ball: it is low, close, not only just received, and not a team-mate's or safely in a keeper's hands? */
 function isWinnable(ball: Ball, tackler: Player, reach: number): boolean {
   if (ball.owner?.team === tackler.team) return false;
   if (isHoldingInHands(ball) || ball.pos.z > TACKLE.maxBallHeight) return false;
+  // Nobody can nick it in the instant it arrives.
+  if (ball.owner && ball.ownedFor < TACKLE.firstTouchGrace) return false;
   return Math.hypot(ball.pos.x - tackler.pos.x, ball.pos.y - tackler.pos.y) <= reach;
 }

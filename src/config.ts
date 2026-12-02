@@ -145,6 +145,17 @@ export const KEEPER = {
   diveTime: 0.5,
   /** Sideways speed at the start of a dive, and how quickly it slows. */
   diveSpeed: 7.5,
+  /**
+   * A dive goes for the ball at the height it will arrive. Below
+   * `lowDiveBelow` the keeper goes down along the grass. Above it they
+   * spring up at full stretch, which reaches `stretchReach` with their feet
+   * still on the ground; for anything higher they leave it, by up to
+   * `maxDiveLift`. They are back down after `diveAirTime` seconds.
+   */
+  lowDiveBelow: 0.8,
+  stretchReach: 1.7,
+  maxDiveLift: 0.7,
+  diveAirTime: 0.9,
   diveFriction: 6,
   /** Reach while at full stretch, for the first `diveWindow` seconds of the dive. */
   diveReach: 1.3,
@@ -194,6 +205,12 @@ export const BALL = {
   /** A player gathers a loose ball inside this radius and below this height. */
   controlRadius: 1,
   controlHeight: 1.2,
+  /**
+   * For this long after a kick, an opponent can only stop the ball with their
+   * body: it has to actually hit them. Standing next to the passer is not
+   * enough to take a pass off their toe.
+   */
+  releaseTime: 0.3,
   /** A shot travelling faster than this can't be brought under control by an outfield player: it hits them and bounces off, or goes past. */
   tooHotToControl: 16,
   /** How far in front of the feet the ball sits while dribbling. */
@@ -293,6 +310,8 @@ export const TACKLE = {
    * only this share of their dribbling counts in the dice contest.
    */
   standingStillDribbling: 0.3,
+  /** A player who has only just got the ball can't be tackled for this long: time for one touch and a pass. */
+  firstTouchGrace: 0.45,
   /** A tackler who loses the dice roll is left flat-footed for this long. */
   missStun: 0.2,
   /** A standing tackle wins the ball if it is this close during the first `standingWindow` seconds. */
@@ -436,7 +455,13 @@ export const AI = {
   recoverWhenBeatenBy: 3,
   /** and sprints if they have this far to go (and the energy for it). */
   recoverSprintDistance: 10,
-  /** Closing down the player on the ball: sprint (energy allowing) when they are this far away, */
+  /**
+   * Closing down the player on the ball is done at a run. They only sprint
+   * (energy allowing) to catch someone who is getting away: moving away from
+   * them at `pressSprintWhenFleeing` metres a second or more, and at least
+   * this far ahead,
+   */
+  pressSprintWhenFleeing: 3,
   pressSprintDistance: 3,
   /** and ease off again once this close, so as to arrive under control. */
   pressSprintUntil: 1.5,
@@ -669,10 +694,17 @@ export const REPLAY = {
   /** Space skips the replay, but not in its very first moments, in case it was already being pressed. */
   skipAfter: 0.3,
 
-  /** The camera stands this far behind the spot the shot was struck from, this high up, */
+  /**
+   * The camera starts this far behind the spot the shot was struck from, this
+   * high up. Once the ball is on its way the camera follows it in, staying
+   * the same distance behind it, until it is `closestToGoal` metres from the
+   * goal at `closeHeight`. That brings the keeper's dive up close.
+   */
   cameraBehind: 18,
   cameraHeight: 6,
-  /** and looks at the middle of the goal at this height. */
+  closestToGoal: 17,
+  closeHeight: 3.6,
+  /** It always looks at the middle of the goal at this height. */
   lookAtHeight: 1.2,
   /** How much it sees from side to side: a wider angle makes the goal look further away. */
   fieldOfView: degrees(52),

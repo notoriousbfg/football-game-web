@@ -1,4 +1,5 @@
 import { REPLAY } from '../config';
+import { clamp, lerp } from '../core/math';
 
 /** A position in the world, in metres: along the pitch, across it, and up. */
 export type Point3 = readonly [x: number, y: number, z: number];
@@ -45,26 +46,36 @@ export class ShotCamera {
   }
 
   /**
-   * Stands behind the spot a shot was struck from, on the line from the
-   * middle of the goal through that spot, and looks at the goal.
+   * Stands on the line from the middle of the goal out through the spot the
+   * shot was struck from, and looks at the goal. It starts behind that spot
+   * and then follows the ball in towards the goal, keeping its distance
+   * behind it, until it is as close to the goal as it is allowed to go.
    */
-  standBehind(shotX: number, shotY: number, goalX: number): void {
+  follow(shotX: number, shotY: number, goalX: number, ballX: number, ballY: number): void {
     // The direction from the goal out to the shot, along the ground.
-    let backX = shotX - goalX;
-    let backY = shotY;
-    const length = Math.hypot(backX, backY);
-    if (length < 1) {
+    let outX = shotX - goalX;
+    let outY = shotY;
+    const shotFromGoal = Math.hypot(outX, outY);
+    if (shotFromGoal < 1) {
       // Struck from on the goal line: just stand straight out from the goal.
-      backX = -Math.sign(goalX);
-      backY = 0;
+      outX = -Math.sign(goalX);
+      outY = 0;
     } else {
-      backX /= length;
-      backY /= length;
+      outX /= shotFromGoal;
+      outY /= shotFromGoal;
     }
 
-    this.x = shotX + backX * REPLAY.cameraBehind;
-    this.y = shotY + backY * REPLAY.cameraBehind;
-    this.z = REPLAY.cameraHeight;
+    // How far out from the goal the ball is, measured along that line.
+    const ballFromGoal = (ballX - goalX) * outX + ballY * outY;
+    const furthest = shotFromGoal + REPLAY.cameraBehind;
+    const nearest = Math.min(REPLAY.closestToGoal, furthest);
+    const fromGoal = clamp(ballFromGoal + REPLAY.cameraBehind, nearest, furthest);
+
+    // It comes down as it moves in.
+    const closeness = furthest > nearest ? (furthest - fromGoal) / (furthest - nearest) : 1;
+    this.x = goalX + outX * fromGoal;
+    this.y = outY * fromGoal;
+    this.z = lerp(REPLAY.cameraHeight, REPLAY.closeHeight, closeness);
     this.lookAt(goalX, 0, REPLAY.lookAtHeight);
   }
 
