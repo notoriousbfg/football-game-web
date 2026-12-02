@@ -32,6 +32,10 @@ export const COLOURS = {
   chargeFull: '#d8603a',
   star: '#f2d24a',
   aimArrow: 'rgba(225, 235, 200, 0.4)',
+  /** Shadows in the goal replay's view. */
+  shotShadow: 'rgba(10, 20, 12, 0.32)',
+  /** The trail behind the ball in the goal replay. */
+  shotTrail: 'rgba(240, 240, 230, 0.3)',
   // Offside replay: the darkened offside area, the defenders' line and the attacker's line.
   offsideShade: 'rgba(8, 12, 20, 0.38)',
   offsideLine: '#4a7de0',

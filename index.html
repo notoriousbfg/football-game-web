@@ -339,6 +339,12 @@
         padding: 6px 12px;
       }
 
+      /* Before kick-off the button starts the match, so it stands out. */
+      #lineup #lineup-close.start {
+        color: #10141c;
+        background: #ffe14a;
+      }
+
       #lineup-pitch {
         position: relative;
         min-height: 0;
@@ -449,7 +455,7 @@
     <div id="hud">
       <div id="score"></div>
       <div id="clock"></div>
-      <div id="replay-tag" hidden>REPLAY &middot; C / X / Z TO SKIP</div>
+      <div id="replay-tag" hidden>REPLAY &middot; SPACE TO SKIP</div>
       <div id="banner"></div>
       <div id="scorers" hidden>
         <div id="scorers-home"></div>

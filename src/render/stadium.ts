@@ -14,7 +14,7 @@ import { createCanvas, plotLine, type Context } from './pixels';
  * board lettering) are painted once here and reused.
  */
 
-const SURROUND = {
+export const SURROUND = {
   trackWidth: 3,
   boardHeight: 1,
   boardLength: 10,
@@ -167,7 +167,7 @@ function fillGround(
 }
 
 /** A small tile of one green flecked with another, for dithered grass. */
-function paintGrassTile(base: string, fleck: string): HTMLCanvasElement {
+export function paintGrassTile(base: string, fleck: string): HTMLCanvasElement {
   const [canvas, ctx] = createCanvas(4, 4);
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, 4, 4);
@@ -209,7 +209,7 @@ function paintBoardStrip(): HTMLCanvasElement {
 }
 
 /** A small repeating tile of tiny spectators in rows. */
-function paintCrowdTile(): HTMLCanvasElement {
+export function paintCrowdTile(): HTMLCanvasElement {
   const size = 48;
   const [canvas, ctx] = createCanvas(size, size);
   const random = seededRandom(1994);

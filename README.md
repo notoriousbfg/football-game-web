@@ -146,6 +146,8 @@ src/
     attack.ts        runs off the ball: overlap, come short, decoy, cross, edge of box
   render/          turns the world into pixels; never changes it
     camera.ts        the broadcast camera: pitch metres -> canvas pixels
+    shotCamera.ts    the goal replay's camera: stands behind the shot, looking at the goal
+    shotView.ts      draws the pitch, goal and players through that camera
     renderer.ts      per-frame drawing and depth sorting
     stadium.ts       grass, lines, boards and stands
     goal.ts          goal frames and nets

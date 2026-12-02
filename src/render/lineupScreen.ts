@@ -78,6 +78,7 @@ export class LineupScreen {
     const picking = isBeforeKickOff(world);
     this.subs.textContent = picking ? 'PICK YOUR TEAM' : `SUBSTITUTIONS LEFT ${state.subsLeft}`;
     this.close.textContent = picking ? 'START MATCH (L)' : 'BACK TO MATCH (L)';
+    this.close.classList.toggle('start', picking);
 
     this.formations.replaceChildren(
       ...Object.keys(FORMATIONS).map((name) => {

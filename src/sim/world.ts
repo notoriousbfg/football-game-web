@@ -29,7 +29,7 @@ import {
   separatePlayers,
   slidePlayer,
 } from './player';
-import { createRecorder, record, updateReplay } from './replay';
+import { createRecorder, noteStrike, record, updateReplay } from './replay';
 import { limitAim, updateRestart } from './restarts';
 import { STYLES } from './tactics';
 import { updateTackle } from './tackle';
@@ -195,6 +195,7 @@ export function stepWorld(world: World, intent: Intent, dt: number): void {
   if (world.phase === 'restart') updateRestart(world, dt);
   if (ball.justKicked) {
     markOffsidePositions(world);
+    noteStrike(world);
     ball.justKicked = false;
   }
   if (world.phase === 'play' || world.phase === 'goal') record(world, dt);

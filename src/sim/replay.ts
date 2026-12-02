@@ -1,6 +1,6 @@
-import { REPLAY } from '../config';
+import { HALF_LENGTH, REPLAY } from '../config';
 import type { Intent } from '../core/input';
-import { lerp } from '../core/math';
+import { clamp, lerp, type Vec2 } from '../core/math';
 import type { Player, World } from './types';
 
 /**
@@ -9,8 +9,9 @@ import type { Player, World } from './types';
  * While the match is being played, a recorder keeps the last few seconds:
  * where everyone and the ball were, many times a second. After a goal, the
  * game stops simulating and instead puts everyone back through those
- * recorded positions in slow motion. The renderer just draws the world as
- * usual, so it needs to know nothing about replays.
+ * recorded positions in slow motion. The renderer draws the world as it
+ * finds it, only from a different camera: one behind where the shot was
+ * struck (see render/shotView.ts).
  *
  * The recording is one long array of numbers that is written round and
  * round (a "ring buffer"), so recording never creates anything new to be
@@ -35,8 +36,14 @@ export interface Recorder {
   firstFrame: number;
   /** Seconds since the last frame was recorded. */
   sinceFrame: number;
+  /** The frame in which an outfield player last struck the ball. */
+  strikeFrame: number;
   /** The frame in which the last goal went in. */
   goalFrame: number;
+  /** Where the ball was struck from for that goal: the replay camera stands behind this spot, */
+  shotFrom: Vec2;
+  /** looking at the goal it went into, whose goal line is at this x. */
+  goalX: number;
   /** While a replay is showing: the frames it runs between, and seconds of it shown so far. */
   from: number;
   to: number;
@@ -53,7 +60,10 @@ export function createRecorder(playerCount: number): Recorder {
     recorded: 0,
     firstFrame: 0,
     sinceFrame: 0,
+    strikeFrame: 0,
     goalFrame: 0,
+    shotFrom: { x: 0, y: 0 },
+    goalX: HALF_LENGTH,
     from: 0,
     to: 0,
     shownFor: 0,
@@ -91,17 +101,37 @@ export function record(world: World, dt: number): void {
   recorder.recorded++;
 }
 
+/** Call whenever the ball is kicked, headed or deflected: the last one before a goal is the shot. */
+export function noteStrike(world: World): void {
+  // A keeper's parry isn't what the replay should be filmed from behind.
+  if (world.ball.lastKicker?.role !== 'keeper') world.recorder.strikeFrame = world.recorder.recorded;
+}
+
 /** Call when a goal goes in, so the replay knows which moment to build up to. */
 export function markGoal(world: World): void {
   world.recorder.goalFrame = world.recorder.recorded;
+  world.recorder.goalX = Math.sign(world.ball.pos.x) * HALF_LENGTH;
 }
 
 /** Switches the game over to showing the goal again. */
 export function startReplay(world: World): void {
   const recorder = world.recorder;
+  const fps = REPLAY.framesPerSecond;
   const oldest = Math.max(recorder.firstFrame, recorder.recorded - recorder.capacity);
-  recorder.from = Math.max(oldest, recorder.goalFrame - REPLAY.before * REPLAY.framesPerSecond);
-  recorder.to = Math.min(recorder.recorded - 1, recorder.goalFrame + REPLAY.after * REPLAY.framesPerSecond);
+  const last = recorder.recorded - 1;
+
+  // The shot: the last strike before the goal, unless that was too long ago to be one.
+  const wasAShot = recorder.goalFrame - recorder.strikeFrame <= REPLAY.longestFlight * fps;
+  const shotFrame = wasAShot ? recorder.strikeFrame : recorder.goalFrame - REPLAY.beforeShot * fps;
+  const shownFrom = clamp(shotFrame, oldest, last);
+
+  // Where the ball was at that moment, read back out of the recording.
+  const ballAt = (shownFrom % recorder.capacity) * recorder.frameSize + world.players.length * PLAYER_FIELDS;
+  recorder.shotFrom.x = recorder.frames[ballAt];
+  recorder.shotFrom.y = recorder.frames[ballAt + 1];
+
+  recorder.from = Math.max(oldest, shownFrom - REPLAY.beforeShot * fps);
+  recorder.to = Math.min(last, recorder.goalFrame + REPLAY.after * fps);
   recorder.shownFor = 0;
 
   world.phase = 'replay';
@@ -112,14 +142,14 @@ export function startReplay(world: World): void {
 
 /**
  * Advances the replay by one step. Returns true when it is over: either it
- * has reached the end, or a kick button was pressed to skip it.
+ * has reached the end, or Space was pressed to skip it.
  */
 export function updateReplay(world: World, intent: Intent, dt: number): boolean {
   const recorder = world.recorder;
   recorder.shownFor += dt;
 
   const position = recorder.from + recorder.shownFor * REPLAY.speed * REPLAY.framesPerSecond;
-  const skipped = recorder.shownFor > REPLAY.skipAfter && (intent.pass || intent.lob || intent.shoot);
+  const skipped = recorder.shownFor > REPLAY.skipAfter && intent.switchPlayer;
   if (position >= recorder.to || skipped) return true;
 
   showFrame(world, Math.floor(position), position % 1);

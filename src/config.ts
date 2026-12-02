@@ -651,18 +651,33 @@ export const CONTROL = {
   switchBeatenPenalty: 10,
 } as const;
 
-/** The slow-motion replay shown after a goal (see sim/replay.ts). */
+/**
+ * The slow-motion replay shown after a goal (see sim/replay.ts). It is seen
+ * from a camera behind where the shot was struck, looking at the goal.
+ */
 export const REPLAY = {
   /** How many times a second the action is recorded, and how many seconds are kept. */
   framesPerSecond: 60,
   keep: 9,
-  /** The replay runs from this long before the ball crossed the line to this long after. */
-  before: 4.5,
-  after: 1,
+  /** The replay starts this long before the shot was struck, and ends this long after the ball crossed the line. */
+  beforeShot: 1.2,
+  after: 1.2,
+  /** If the last kick was longer ago than this (the ball was walked in, say), it starts this long before the goal instead. */
+  longestFlight: 3.5,
   /** Playback speed: 1 is full speed. */
-  speed: 0.65,
-  /** A kick button skips the replay, but not in its first moments (the button may still be held from the shot). */
-  skipAfter: 0.6,
+  speed: 0.5,
+  /** Space skips the replay, but not in its very first moments, in case it was already being pressed. */
+  skipAfter: 0.3,
+
+  /** The camera stands this far behind the spot the shot was struck from, this high up, */
+  cameraBehind: 18,
+  cameraHeight: 6,
+  /** and looks at the middle of the goal at this height. */
+  lookAtHeight: 1.2,
+  /** How much it sees from side to side: a wider angle makes the goal look further away. */
+  fieldOfView: degrees(52),
+  /** The ball leaves a fading trail this many seconds long, so the flight of the shot can be followed. */
+  trailTime: 0.7,
 } as const;
 
 export const MATCH = {

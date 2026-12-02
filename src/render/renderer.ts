@@ -26,6 +26,7 @@ import {
   type PlayerSprites,
   type Sprite,
 } from './sprites';
+import { ShotView } from './shotView';
 import { Stadium } from './stadium';
 
 /** Something that stands up from the pitch and must be drawn in depth order. */
@@ -73,6 +74,8 @@ export class Renderer {
   private readonly drawables: Drawable[] = [];
   /** What each team is wearing today. */
   private readonly kits: Record<TeamId, ClubKits>;
+  /** The goal replay is drawn by a view of its own, from behind the shot. */
+  private readonly shotView: ShotView;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -82,6 +85,9 @@ export class Renderer {
     if (!ctx) throw new Error('2D canvas is not available');
     this.ctx = ctx;
     this.kits = matchKits(world.teams.home.club, world.teams.away.club);
+    this.shotView = new ShotView(ctx, this.ballSprite, (player, facing) =>
+      this.spritesFor(player)[facing][animationFrame(player)],
+    );
 
     for (const player of world.players) {
       this.drawables.push({
@@ -116,6 +122,11 @@ export class Renderer {
 
   render(frameTime: number): void {
     const { ctx, canvas, world, camera } = this;
+
+    if (world.phase === 'replay') {
+      this.shotView.draw(world);
+      return;
+    }
 
     // During an offside replay the picture is of the offender, not the ball.
     camera.follow(world.review?.offender ?? world.ball, frameTime);
@@ -163,6 +174,7 @@ export class Renderer {
     // Resizing a canvas resets its settings. Keep resized sprites hard-edged.
     this.ctx.imageSmoothingEnabled = false;
     this.camera.setViewport(canvas.width, canvas.height);
+    this.shotView.setViewport(canvas.width, canvas.height);
   }
 
   /**
