@@ -29,8 +29,7 @@ shows the built version locally.
 | Tap `Z`         | Header, when a high ball is arriving (aim with the arrows)      |
 | `Z`             | Without the ball, a standing tackle: takes the ball off an opponent within reach    |
 | `Z` + `X`       | Slide tackle: lunges in the held direction and knocks the ball away |
-| `Space`         | Switch to the player nearest the ball (only without the ball)   |
-| Arrow + `Space` | Switch to the team-mate in that direction                       |
+| `Space`         | Switch player: steps through the three nearest the ball         |
 
 Press `P` to pause.
 

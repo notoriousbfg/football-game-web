@@ -45,8 +45,8 @@ export function handleActions(world: World, intent: Intent, dt: number): void {
     world.passTarget = null;
     // The keeper is only yours while holding the ball. Once it has gone, control
     // passes to an outfield player and the computer minds the goal.
-    if (player.role === 'keeper') switchPlayer(world, NO_DIRECTION);
-    if (intent.switchPlayer) switchPlayer(world, intent.move);
+    if (player.role === 'keeper') switchToBestPlaced(world);
+    if (intent.switchPlayer) switchPlayer(world);
     else if (world.phase === 'play') handleTackleButtons(world, world.controlled, intent);
     // The kick buttons double as tackle buttons, so don't let a held press turn into a kick.
     if (world.controlled.action !== 'none') charge.armed = false;
@@ -300,7 +300,6 @@ function placedShotTarget(world: World, kicker: Player, power: number): number {
 }
 
 const landing = { x: 0, y: 0 };
-const NO_DIRECTION = { x: 0, y: 0 };
 
 /**
  * Where to be to get the ball: for a ball in the air, the spot where it
@@ -321,49 +320,39 @@ function whereBallCanBeMet(ball: Ball): void {
 }
 
 /**
- * Space alone gives you whoever is best placed to get to the ball (which
- * may be the player you already have): the closest to where it is heading,
- * or to where it will land. When the other team has it, players they have
- * already gone past count as further away, so you get a defender who can
- * still get in the way. The keeper is never offered: the computer plays in
- * goal until the keeper has the ball.
- *
- * Space + arrow gives you the team-mate in that direction. Only available
- * while you don't have the ball.
+ * Your outfield players in order of how well placed they are to get to the
+ * ball: closest first to where it is heading, or to where it will land.
+ * When the other team has it, players they have already gone past count as
+ * further away, so defenders who can still get in the way come first.
  */
-function switchPlayer(world: World, move: Vec2): void {
-  const current = world.controlled;
+function bestPlaced(world: World): Player[] {
   whereBallCanBeMet(world.ball);
   const owner = world.ball.owner;
   const opponentHasBall = owner !== null && !isUserTeam(owner);
-  const hasDirection = move.x !== 0 || move.y !== 0;
-  const wantedAngle = Math.atan2(move.y, move.x);
 
-  let best: Player | null = null;
-  let bestScore = Infinity;
+  const score = (mate: Player) => {
+    const distance = Math.hypot(mate.pos.x - landing.x, mate.pos.y - landing.y);
+    const beaten = (mate.pos.x - world.ball.pos.x) * attackDirection(mate.team) > 0;
+    return opponentHasBall && beaten ? distance + CONTROL.switchBeatenPenalty : distance;
+  };
 
-  for (const mate of world.players) {
-    if (!isUserTeam(mate) || mate.role === 'keeper') continue;
+  return world.players
+    .filter((mate) => isUserTeam(mate) && mate.role !== 'keeper')
+    .sort((a, b) => score(a) - score(b));
+}
 
-    let score: number;
-    if (hasDirection) {
-      if (mate === current) continue;
-      const offsetX = mate.pos.x - current.pos.x;
-      const offsetY = mate.pos.y - current.pos.y;
-      const offLine = angleBetween(Math.atan2(offsetY, offsetX), wantedAngle);
-      if (offLine > CONTROL.switchCone) continue;
-      score = Math.hypot(offsetX, offsetY) * (1 + CONTROL.switchAnglePenalty * offLine);
-    } else {
-      score = Math.hypot(mate.pos.x - landing.x, mate.pos.y - landing.y);
-      const beaten = (mate.pos.x - world.ball.pos.x) * attackDirection(mate.team) > 0;
-      if (opponentHasBall && beaten) score += CONTROL.switchBeatenPenalty;
-    }
+/**
+ * Space steps through the few best-placed players, starting from the best.
+ * If you already have one of them you get the next, and after the last it
+ * goes back to the first. Only available while you don't have the ball.
+ */
+function switchPlayer(world: World): void {
+  const choices = bestPlaced(world).slice(0, CONTROL.switchChoices);
+  const place = choices.indexOf(world.controlled);
+  world.controlled = choices[(place + 1) % choices.length];
+}
 
-    if (score < bestScore) {
-      best = mate;
-      bestScore = score;
-    }
-  }
-
-  if (best) world.controlled = best;
+/** Hands control to the best-placed outfield player: used when the keeper has let go of the ball. */
+function switchToBestPlaced(world: World): void {
+  world.controlled = bestPlaced(world)[0];
 }

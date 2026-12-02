@@ -465,17 +465,23 @@ export const AI = {
   /** They consider a slide tackle when the ball is between these distances away. */
   slideFrom: 2.2,
   slideTo: 4,
-  /** They shoot from within this distance of goal. */
-  /** Closer to goal than this, a player with the ball settled always shoots. */
-  shootRange: 15,
-  /** Out to this distance they sometimes try their luck from range. */
-  longShotRange: 28,
   /**
-   * Chance per second of a long shot just outside shootRange, for a player
-   * with shooting power 100. It falls away to nothing at longShotRange, and
-   * weaker strikers of the ball try it less.
+   * When they shoot. With a clear run at goal they keep carrying the ball
+   * until they are this close, then shoot.
    */
-  longShotChance: 0.5,
+  shootCloseRange: 10,
+  /** With a defender in the way, they shoot from anywhere within this distance (roughly the box). */
+  shootRange: 16,
+  /** Further out they sometimes try from range, out to this distance, mostly when a defender is in the way. */
+  longShotRange: 25,
+  /**
+   * Chance per second of that long shot just outside shootRange, for a
+   * player with shooting power 100. It falls away to nothing at
+   * longShotRange, and weaker strikers of the ball try it less.
+   */
+  longShotChance: 0.4,
+  /** With a clear run they are far less tempted: this share of that chance. */
+  longShotWhenClear: 0.25,
   /** An opponent this close, and not behind them, makes a player on the ball look for a pass. */
   pressureRadius: 5,
   minPassDistance: 8,
@@ -596,10 +602,9 @@ export const SIDES = {
 } as const;
 
 export const CONTROL = {
-  /** Space + arrow picks a team-mate within this angle of the arrow direction. */
-  switchCone: degrees(75),
-  switchAnglePenalty: 2,
-  /** Plain Space looks at where the ball will be this many seconds from now, */
+  /** Space steps through this many of your best-placed players. */
+  switchChoices: 3,
+  /** "Best placed" looks at where the ball will be this many seconds from now, */
   switchLookAhead: 0.6,
   /**
    * and when the other team has it, counts a player they have already run

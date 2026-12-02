@@ -317,7 +317,7 @@ function playTheBall(world: World, player: Player, skill: Skill, dt: number): vo
   const goalX = direction * HALF_LENGTH;
   const settled = ball.ownedFor >= skill.decisionTime;
 
-  if (settled && wantsToShoot(player, Math.hypot(goalX - ball.pos.x, ball.pos.y), dt)) {
+  if (settled && wantsToShoot(world, player, Math.hypot(goalX - ball.pos.x, ball.pos.y), dt)) {
     const power = lerp(0.45, 0.8, Math.random());
     // Pick a side of the goal. How close the shot gets is down to the dice.
     const targetY = (Math.random() < 0.5 ? -1 : 1) * KICK.shotCornerOffset;
@@ -353,17 +353,22 @@ function playTheBall(world: World, player: Player, skill: Skill, dt: number): vo
 }
 
 /**
- * Close in, always. From further out it is a roll of the dice each moment:
- * likelier the nearer they are and the harder they can hit it, so most
- * attacks are carried into the box but some end with a shot from range.
+ * With nobody in the way they run on and shoot from close in. A defender in
+ * front of them forces the decision: inside the box that means shooting now.
+ * Further out it is occasionally a try from range, likelier the nearer they
+ * are and the harder they can hit it, and rare when the way ahead is clear.
  */
-function wantsToShoot(player: Player, distance: number, dt: number): boolean {
-  if (distance <= AI.shootRange) return true;
+function wantsToShoot(world: World, player: Player, distance: number, dt: number): boolean {
+  if (distance <= AI.shootCloseRange) return true;
   if (distance >= AI.longShotRange) return false;
+
+  const blocked = isUnderPressure(world, player);
+  if (distance <= AI.shootRange) return blocked;
 
   const closeness = (AI.longShotRange - distance) / (AI.longShotRange - AI.shootRange);
   const power = player.attributes.shooting.power / 100;
-  return Math.random() < AI.longShotChance * closeness * power * dt;
+  const temptation = blocked ? 1 : AI.longShotWhenClear;
+  return Math.random() < AI.longShotChance * temptation * closeness * power * dt;
 }
 
 /** A computer-controlled player taking a kick-off, throw-in, corner or free kick. */
