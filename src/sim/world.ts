@@ -38,11 +38,11 @@ const STANDING_STILL = { x: 0, y: 0 };
 
 /**
  * Sets up a match. The club you choose plays as the home side, which is the
- * one the keyboard drives; the other club is the opposition.
+ * one the keyboard drives. Left to itself the opposition is the first other club.
  */
-export function createWorld(userClub: ClubId = CLUB_IDS[0]): World {
+export function createWorld(userClub: ClubId = CLUB_IDS[0], opponent?: ClubId): World {
   const players: Player[] = [];
-  const opposition = CLUB_IDS.find((club) => club !== userClub)!;
+  const opposition = opponent ?? CLUB_IDS.find((club) => club !== userClub)!;
   const clubs: Record<TeamId, ClubId> = { home: userClub, away: opposition };
 
   const addPlayer = (team: TeamId, slot: Slot | null, place: number) => {

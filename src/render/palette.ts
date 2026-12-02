@@ -86,6 +86,11 @@ export const KITS: Record<ClubId, { outfield: Kit; keeper: Kit }> = {
     outfield: { shirt: '#e6e4dc', stripes: '#1e1e22', shorts: '#1e1e22', socks: '#1e1e22', trim: '#e6e4dc', number: '#d8a83a' },
     keeper: { shirt: '#d8b23a', shorts: '#d8b23a', socks: '#d8b23a', trim: '#1e1e22', number: '#1e1e22' },
   },
+  southampton: {
+    // Red and white stripes.
+    outfield: { shirt: '#c23a34', stripes: '#e6e4dc', shorts: '#1e1e22', socks: '#e6e4dc', trim: '#e6e4dc', number: '#1e1e22' },
+    keeper: { shirt: '#3f6fae', shorts: '#2c4f80', socks: '#3f6fae', trim: '#1e1e22', number: '#f0ece0' },
+  },
 };
 
 /**

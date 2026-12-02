@@ -326,8 +326,7 @@ function playTheBall(world: World, player: Player, skill: Skill, dt: number): vo
       player,
       goalX,
       targetY,
-      lerp(KICK.minShotSpeed, KICK.maxShotSpeed, power),
-      lerp(KICK.minShotLoft, KICK.maxShotLoft, power),
+      power,
     );
     return;
   }

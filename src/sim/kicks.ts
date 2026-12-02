@@ -2,6 +2,7 @@ import { BALL, DICE, KICK } from '../config';
 import { passPaceOf, shootingNowOf, shotCurveOf, shotPowerOf, wildShotAngleOf } from './attributes';
 import { kickBall } from './ball';
 import { kickError, rollDie } from './dice';
+import { lerp } from '../core/math';
 import type { Ball, Player } from './types';
 
 /**
@@ -59,8 +60,7 @@ export function shotAtGoal(
   kicker: Player,
   targetX: number,
   targetY: number,
-  speed: number,
-  loft: number,
+  power: number,
 ): void {
   const offsetX = targetX - ball.pos.x;
   const offsetY = targetY - ball.pos.y;
@@ -71,22 +71,28 @@ export function shotAtGoal(
   // Turning anticlockwise moves a shot towards +y when travelling in +x, and the opposite in -x.
   const startWide = shotCurveOf(kicker) * outside * Math.sign(offsetX);
 
-  drivenKick(ball, kicker, straight + startWide, speed, loft);
+  drivenKick(ball, kicker, straight + startWide, power);
 
   // Over the flight the ball must turn back by twice the angle it started wide by.
   const flightTime = Math.hypot(offsetX, offsetY) / Math.hypot(ball.vel.x, ball.vel.y);
   ball.spin = (-2 * startWide) / flightTime;
 }
 
-/** A straight shot: `loft` is the upward speed as a share of `speed`. */
-export function drivenKick(
-  ball: Ball,
-  kicker: Player,
-  angle: number,
-  speed: number,
-  loft: number,
-): void {
-  const roll = rollDie(shootingNowOf(kicker));
+/**
+ * The shooting accuracy a player has for a shot of this power (0 to 1): what
+ * tiredness leaves them (see shootingNowOf), less the control that hitting it
+ * hard costs.
+ */
+export function shotAccuracyOf(kicker: Player, power: number): number {
+  return shootingNowOf(kicker) * lerp(1, KICK.fullPowerAccuracy, power);
+}
+
+/** A straight shot. `power`, from 0 to 1, sets its pace and how much it rises. */
+export function drivenKick(ball: Ball, kicker: Player, angle: number, power: number): void {
+  const speed = lerp(KICK.minShotSpeed, KICK.maxShotSpeed, power);
+  const loft = lerp(KICK.minShotLoft, KICK.maxShotLoft, power);
+
+  const roll = rollDie(shotAccuracyOf(kicker, power));
   // Two errors add up: the dice, and a wild swing if the kicker is out of breath.
   const wild = (Math.random() * 2 - 1) * wildShotAngleOf(kicker);
   const actualAngle = angle + kickError(roll, DICE.shotAngle) + wild;

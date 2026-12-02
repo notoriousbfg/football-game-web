@@ -1,5 +1,5 @@
 import { BALL, HALF_LENGTH, HALF_WIDTH, KEEPER, PITCH } from '../config';
-import { clamp, type Vec2 } from '../core/math';
+import { clamp, lerp, type Vec2 } from '../core/math';
 import { runSpeedOf } from './attributes';
 import { timeToReachBall } from './forecast';
 import { groundKick, lobKick, passSpeedToReach } from './kicks';
@@ -142,14 +142,47 @@ let shotArrivesIn = 0;
 
 /**
  * If the loose ball is travelling towards this keeper's line and will get
- * there soon, returns where along the line it will cross. Otherwise null.
+ * there soon, returns where along the line the keeper expects it to cross.
+ * Otherwise null.
+ *
+ * For a straight shot that is simply where it is heading. A curling shot
+ * will finish somewhere else, and the keeper's guess lies between the two.
  */
 function whereShotArrives(ball: Ball, lineX: number): number | null {
   if (ball.owner || ball.vel.x === 0) return null;
   const time = (lineX - ball.pos.x) / ball.vel.x;
   if (time <= 0 || time > KEEPER.reactionWindow) return null;
   shotArrivesIn = time;
-  return ball.pos.y + ball.vel.y * time;
+
+  const looksLike = ball.pos.y + ball.vel.y * time;
+  if (ball.spin === 0) return looksLike;
+  return lerp(looksLike, whereCurlingShotArrives(ball, lineX) ?? looksLike, KEEPER.curveRead);
+}
+
+const CURL_STEP = 1 / 60;
+
+/**
+ * Follows a curling ball forward in small steps, turning its direction as
+ * flyBall does, until it reaches the line. Returns where it crosses, or
+ * null if it bends away and never gets there.
+ */
+function whereCurlingShotArrives(ball: Ball, lineX: number): number | null {
+  const speed = Math.hypot(ball.vel.x, ball.vel.y);
+  let heading = Math.atan2(ball.vel.y, ball.vel.x);
+  let x = ball.pos.x;
+  let y = ball.pos.y;
+  const startedBefore = x < lineX;
+
+  for (let time = 0; time < KEEPER.reactionWindow; time += CURL_STEP) {
+    heading += ball.spin * CURL_STEP;
+    x += Math.cos(heading) * speed * CURL_STEP;
+    y += Math.sin(heading) * speed * CURL_STEP;
+    if (x < lineX !== startedBefore) {
+      shotArrivesIn = time;
+      return y;
+    }
+  }
+  return null;
 }
 
 function shouldComeOut(keeper: Player, ball: Ball): boolean {

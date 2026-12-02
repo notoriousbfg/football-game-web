@@ -454,5 +454,233 @@
         }
       }
     ]
+  },
+  "southampton": {
+    "name": "Southampton",
+    "short": "SOU",
+    "formation": "4213",
+    "style": "modernBlock",
+    "players": [
+      {
+        "position": "GK",
+        "number": 1,
+        "name": "Peretz",
+        "look": { "skin": "light", "hair": "darkBrown", "hairStyle": "short", "boots": "black" },
+        "attributes": {
+          "speed": 42, "physical": 58, "tackling": 22, "interceptions": 52,
+          "dribbling": 12, "vision": 44,
+          "passing": { "accuracy": 46, "power": 56, "long": 50, "crossing": 12 },
+          "shooting": { "accuracy": 12, "power": 38, "curve": 10 }
+        }
+      },
+      {
+        "position": "LB",
+        "number": 3,
+        "name": "Manning",
+        "look": { "skin": "light", "hair": "brown", "hairStyle": "short", "boots": "white" },
+        "attributes": {
+          "speed": 62, "physical": 60, "tackling": 56, "interceptions": 54,
+          "dribbling": 44, "vision": 54,
+          "passing": { "accuracy": 60, "power": 58, "long": 54, "crossing": 66 },
+          "shooting": { "accuracy": 40, "power": 56, "curve": 52 }
+        }
+      },
+      {
+        "position": "CB",
+        "number": 13,
+        "name": "Schlotterbeck",
+        "look": { "skin": "light", "hair": "blond", "hairStyle": "short", "boots": "black" },
+        "attributes": {
+          "speed": 50, "physical": 70, "tackling": 64, "interceptions": 62,
+          "dribbling": 24, "vision": 44,
+          "passing": { "accuracy": 54, "power": 56, "long": 50, "crossing": 22 },
+          "shooting": { "accuracy": 22, "power": 48, "curve": 12 }
+        }
+      },
+      {
+        "position": "CB",
+        "number": 5,
+        "name": "Stephens",
+        "look": { "skin": "light", "hair": "brown", "hairStyle": "short", "boots": "black" },
+        "attributes": {
+          "speed": 46, "physical": 66, "tackling": 62, "interceptions": 64,
+          "dribbling": 24, "vision": 48,
+          "passing": { "accuracy": 56, "power": 54, "long": 52, "crossing": 22 },
+          "shooting": { "accuracy": 22, "power": 46, "curve": 12 }
+        }
+      },
+      {
+        "position": "RB",
+        "number": 14,
+        "name": "Bree",
+        "look": { "skin": "light", "hair": "brown", "hairStyle": "short", "boots": "black" },
+        "attributes": {
+          "speed": 60, "physical": 58, "tackling": 56, "interceptions": 54,
+          "dribbling": 40, "vision": 52,
+          "passing": { "accuracy": 58, "power": 56, "long": 50, "crossing": 62 },
+          "shooting": { "accuracy": 34, "power": 50, "curve": 36 }
+        }
+      },
+      {
+        "position": "DM",
+        "number": 4,
+        "name": "Downes",
+        "look": { "skin": "light", "hair": "brown", "hairStyle": "short", "boots": "black" },
+        "attributes": {
+          "speed": 56, "physical": 68, "tackling": 64, "interceptions": 64,
+          "dribbling": 46, "vision": 58,
+          "passing": { "accuracy": 64, "power": 58, "long": 56, "crossing": 36 },
+          "shooting": { "accuracy": 36, "power": 52, "curve": 28 }
+        }
+      },
+      {
+        "position": "DM",
+        "number": 30,
+        "name": "Ward-Prowse",
+        "star": true,
+        "look": { "skin": "light", "hair": "darkBrown", "hairStyle": "short", "boots": "white" },
+        "attributes": {
+          "speed": 52, "physical": 58, "tackling": 54, "interceptions": 60,
+          "dribbling": 48, "vision": 76,
+          "passing": { "accuracy": 78, "power": 72, "long": 76, "crossing": 80 },
+          "shooting": { "accuracy": 64, "power": 72, "curve": 90 }
+        }
+      },
+      {
+        "position": "AM",
+        "number": 10,
+        "name": "Azaz",
+        "star": true,
+        "look": { "skin": "tan", "hair": "black", "hairStyle": "short", "boots": "blue" },
+        "attributes": {
+          "speed": 64, "physical": 56, "tackling": 34, "interceptions": 42,
+          "dribbling": 70, "vision": 74,
+          "passing": { "accuracy": 70, "power": 64, "long": 60, "crossing": 62 },
+          "shooting": { "accuracy": 70, "power": 68, "curve": 72 }
+        }
+      },
+      {
+        "position": "LW",
+        "number": 7,
+        "name": "Scienza",
+        "look": { "skin": "light", "hair": "darkBrown", "hairStyle": "short", "boots": "orange" },
+        "attributes": {
+          "speed": 74, "physical": 54, "tackling": 30, "interceptions": 36,
+          "dribbling": 68, "vision": 60,
+          "passing": { "accuracy": 56, "power": 54, "long": 46, "crossing": 60 },
+          "shooting": { "accuracy": 58, "power": 62, "curve": 56 }
+        }
+      },
+      {
+        "position": "ST",
+        "number": 9,
+        "name": "Larin",
+        "look": { "skin": "dark", "hair": "black", "hairStyle": "short", "boots": "black" },
+        "attributes": {
+          "speed": 70, "physical": 72, "tackling": 30, "interceptions": 36,
+          "dribbling": 54, "vision": 52,
+          "passing": { "accuracy": 48, "power": 52, "long": 40, "crossing": 36 },
+          "shooting": { "accuracy": 64, "power": 72, "curve": 44 }
+        }
+      },
+      {
+        "position": "RW",
+        "number": 27,
+        "name": "Matsuki",
+        "look": { "skin": "fair", "hair": "black", "hairStyle": "short", "boots": "white" },
+        "attributes": {
+          "speed": 66, "physical": 60, "tackling": 44, "interceptions": 48,
+          "dribbling": 62, "vision": 62,
+          "passing": { "accuracy": 62, "power": 58, "long": 52, "crossing": 56 },
+          "shooting": { "accuracy": 56, "power": 62, "curve": 52 }
+        }
+      }
+    ],
+    "bench": [
+      {
+        "position": "GK",
+        "number": 32,
+        "name": "Ramsdale",
+        "look": { "skin": "light", "hair": "brown", "hairStyle": "short", "boots": "black" },
+        "attributes": {
+          "speed": 44, "physical": 60, "tackling": 22, "interceptions": 56,
+          "dribbling": 14, "vision": 48,
+          "passing": { "accuracy": 52, "power": 60, "long": 56, "crossing": 12 },
+          "shooting": { "accuracy": 12, "power": 40, "curve": 10 }
+        }
+      },
+      {
+        "position": "CB",
+        "number": 15,
+        "name": "Wood",
+        "look": { "skin": "light", "hair": "brown", "hairStyle": "short", "boots": "black" },
+        "attributes": {
+          "speed": 56, "physical": 68, "tackling": 60, "interceptions": 58,
+          "dribbling": 24, "vision": 40,
+          "passing": { "accuracy": 50, "power": 52, "long": 44, "crossing": 20 },
+          "shooting": { "accuracy": 20, "power": 44, "curve": 10 }
+        }
+      },
+      {
+        "position": "LB",
+        "number": 34,
+        "name": "Welington",
+        "look": { "skin": "brown", "hair": "black", "hairStyle": "short", "boots": "yellow" },
+        "attributes": {
+          "speed": 70, "physical": 58, "tackling": 52, "interceptions": 50,
+          "dribbling": 50, "vision": 48,
+          "passing": { "accuracy": 52, "power": 52, "long": 44, "crossing": 60 },
+          "shooting": { "accuracy": 34, "power": 48, "curve": 34 }
+        }
+      },
+      {
+        "position": "CM",
+        "number": 8,
+        "name": "Jander",
+        "look": { "skin": "light", "hair": "blond", "hairStyle": "short", "boots": "white" },
+        "attributes": {
+          "speed": 60, "physical": 60, "tackling": 56, "interceptions": 58,
+          "dribbling": 56, "vision": 64,
+          "passing": { "accuracy": 68, "power": 60, "long": 60, "crossing": 46 },
+          "shooting": { "accuracy": 48, "power": 58, "curve": 44 }
+        }
+      },
+      {
+        "position": "RW",
+        "number": 18,
+        "name": "Fellows",
+        "look": { "skin": "light", "hair": "brown", "hairStyle": "short", "boots": "red" },
+        "attributes": {
+          "speed": 78, "physical": 52, "tackling": 30, "interceptions": 34,
+          "dribbling": 66, "vision": 58,
+          "passing": { "accuracy": 54, "power": 52, "long": 44, "crossing": 66 },
+          "shooting": { "accuracy": 52, "power": 58, "curve": 50 }
+        }
+      },
+      {
+        "position": "LW",
+        "number": 23,
+        "name": "Edozie",
+        "look": { "skin": "dark", "hair": "black", "hairStyle": "short", "boots": "yellow" },
+        "attributes": {
+          "speed": 82, "physical": 54, "tackling": 28, "interceptions": 32,
+          "dribbling": 68, "vision": 52,
+          "passing": { "accuracy": 48, "power": 50, "long": 40, "crossing": 56 },
+          "shooting": { "accuracy": 50, "power": 60, "curve": 46 }
+        }
+      },
+      {
+        "position": "ST",
+        "number": 28,
+        "name": "Mubama",
+        "look": { "skin": "dark", "hair": "black", "hairStyle": "short", "boots": "black" },
+        "attributes": {
+          "speed": 72, "physical": 70, "tackling": 28, "interceptions": 32,
+          "dribbling": 52, "vision": 46,
+          "passing": { "accuracy": 44, "power": 50, "long": 36, "crossing": 34 },
+          "shooting": { "accuracy": 60, "power": 70, "curve": 40 }
+        }
+      }
+    ]
   }
 }

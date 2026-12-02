@@ -1,7 +1,14 @@
 import { BALL, CONTROL, HALF_LENGTH, HALF_WIDTH, KICK, RESTART, TACKLE } from '../config';
 import type { Intent } from '../core/input';
 import { angleBetween, clamp, lerp, type Vec2 } from '../core/math';
-import { drivenKick, groundKick, lobKick, passSpeedToReach, shotAtGoal } from './kicks';
+import {
+  drivenKick,
+  groundKick,
+  lobKick,
+  passSpeedToReach,
+  shotAccuracyOf,
+  shotAtGoal,
+} from './kicks';
 import { limitAim } from './restarts';
 import { startSlideTackle, startStandingTackle } from './tackle';
 import {
@@ -259,24 +266,37 @@ function lobPass(world: World, kicker: Player, aim: number, power: number): void
 }
 
 /**
- * Power sets both pace and height. If you are aiming roughly at the goal the
- * shot is steered on target, with up/down choosing a corner. Otherwise it
- * goes where you aimed.
+ * Power sets pace, at the cost of accuracy. If you are aiming roughly at the goal the
+ * shot is steered on target: up/down chooses a corner, and with neither held
+ * the player places it to one side of the keeper. Otherwise it goes where
+ * you aimed.
  */
 function shoot(world: World, kicker: Player, aim: number, move: Vec2, power: number): void {
   const { ball } = world;
   const goalX = attackDirection(kicker.team) * HALF_LENGTH;
   const towardsGoal = Math.atan2(-ball.pos.y, goalX - ball.pos.x);
 
-  const speed = lerp(KICK.minShotSpeed, KICK.maxShotSpeed, power);
-  const loft = lerp(KICK.minShotLoft, KICK.maxShotLoft, power);
-
   if (angleBetween(aim, towardsGoal) <= KICK.shotAssistCone) {
-    const targetY = Math.sign(move.y) * KICK.shotCornerOffset;
-    shotAtGoal(ball, kicker, goalX, targetY, speed, loft);
+    const targetY = move.y !== 0 ? Math.sign(move.y) * KICK.shotCornerOffset : placedShotTarget(world, kicker, power);
+    shotAtGoal(ball, kicker, goalX, targetY, power);
   } else {
-    drivenKick(ball, kicker, aim, speed, loft);
+    drivenKick(ball, kicker, aim, power);
   }
+}
+
+/**
+ * Where across the goal a shot goes when no corner was chosen: the side the
+ * keeper has left more open, as near the corner as the shooter is good enough
+ * (and fresh enough, and hitting it gently enough) to place it.
+ */
+function placedShotTarget(world: World, kicker: Player, power: number): number {
+  const keeper = world.players.find((player) => player.team !== kicker.team && player.role === 'keeper');
+  const keeperY = keeper ? keeper.pos.y : 0;
+  // With the keeper dead centre, shoot across them: towards the side further from the shooter.
+  const side = keeperY !== 0 ? -Math.sign(keeperY) : kicker.pos.y > 0 ? -1 : 1;
+
+  const [worst, best] = KICK.shotPlacement;
+  return side * KICK.shotCornerOffset * lerp(worst, best, shotAccuracyOf(kicker, power) / 100);
 }
 
 const landing = { x: 0, y: 0 };

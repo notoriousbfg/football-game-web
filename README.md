@@ -53,7 +53,8 @@ interceptions, dribbling and vision. Passing is itself made of accuracy, power,
 long and crossing; shooting of accuracy, power and curve. Their rating is the average. A team's
 stand-out players have `"star": true` and a star above their head.
 
-The teams are AFC Bournemouth and Newcastle United. Each team's
+The clubs are AFC Bournemouth, Newcastle United and Southampton (a division
+below, and rated accordingly). Each team's
 `players` list is its starting eleven: the goalkeeper first, then one player
 per formation slot, in the order the slots appear in `src/sim/formations.ts`.
 To change a line-up, edit the list; the ratings are this game's own guesses.
@@ -95,8 +96,8 @@ nobody is standing at, the ball goes exactly where you aimed.
 
 ## Teams and tactics
 
-The game opens on a choose-your-team screen. Whichever club you pick plays
-as the home side (attacking to the right) and the other is the opposition.
+The game opens by asking which club to play as and which to play against.
+Your club plays as the home side (attacking to the right).
 Each club's starting `formation` and tactical `style` are set alongside its
 players in `src/data/squads.json`; its colours are in `KITS` in
 `src/render/palette.ts`. `SIDES` in `src/config.ts` sets how sharp each side's

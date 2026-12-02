@@ -1,18 +1,36 @@
 import { CLUB_IDS, overallOf, squadOf, type ClubId } from '../sim/attributes';
 import { KITS } from './palette';
 
+/** Who is playing: the club you control and the club you face. */
+export interface Fixture {
+  you: ClubId;
+  opponent: ClubId;
+}
+
 /**
- * The first screen: pick the club to play as. Click a club, or choose with
- * the left and right arrows and press Enter. The returned promise settles
- * once the choice is made, and the screen removes itself.
+ * The first screens: pick the club to play as, then the club to play
+ * against. The returned promise settles once both are chosen.
  */
-export function chooseClub(): Promise<ClubId> {
+export async function chooseFixture(): Promise<Fixture> {
+  const you = await chooseClub('CHOOSE YOUR TEAM', CLUB_IDS);
+  const others = CLUB_IDS.filter((club) => club !== you);
+  const opponent = await chooseClub('CHOOSE YOUR OPPONENT', others);
+  return { you, opponent };
+}
+
+/**
+ * Shows the clubs to pick from under a heading. Click one, or choose with
+ * the left and right arrows and press Enter. The screen hides itself once
+ * the choice is made.
+ */
+function chooseClub(heading: string, clubs: ClubId[]): Promise<ClubId> {
   const root = document.getElementById('team-select')!;
   const list = document.getElementById('team-select-clubs')!;
+  document.getElementById('team-select-heading')!.textContent = heading;
   let highlighted = 0;
 
   return new Promise((resolve) => {
-    const cards = CLUB_IDS.map((club, index) => {
+    const cards = clubs.map((club, index) => {
       const card = clubCard(club);
       card.addEventListener('click', () => choose(club));
       card.addEventListener('mouseenter', () => highlight(index));
@@ -26,9 +44,10 @@ export function chooseClub(): Promise<ClubId> {
     };
 
     const onKey = (event: KeyboardEvent) => {
+      if (event.repeat) return;
       if (event.code === 'ArrowLeft') highlight(highlighted - 1);
       if (event.code === 'ArrowRight') highlight(highlighted + 1);
-      if (event.code === 'Enter' || event.code === 'Space') choose(CLUB_IDS[highlighted]);
+      if (event.code === 'Enter' || event.code === 'Space') choose(clubs[highlighted]);
     };
 
     const choose = (club: ClubId) => {

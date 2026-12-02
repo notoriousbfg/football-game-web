@@ -4,8 +4,7 @@ import { startLoop } from './core/loop';
 import { Hud } from './render/hud';
 import { LineupScreen } from './render/lineupScreen';
 import { Renderer } from './render/renderer';
-import { chooseClub } from './render/teamSelect';
-import type { ClubId } from './sim/attributes';
+import { chooseFixture, type Fixture } from './render/teamSelect';
 import { createWorld, stepWorld } from './sim/world';
 
 /**
@@ -17,11 +16,11 @@ import { createWorld, stepWorld } from './sim/world';
  * renderer never changes the simulation.
  */
 
-/** Starts a match as the chosen club. */
-function startMatch(club: ClubId): void {
+/** Starts a match between the chosen clubs. */
+function startMatch({ you, opponent }: Fixture): void {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
 
-  const world = createWorld(club);
+  const world = createWorld(you, opponent);
   const keyboard = new Keyboard(window);
   const renderer = new Renderer(canvas, world);
   const hud = new Hud();
@@ -59,6 +58,6 @@ function startMatch(club: ClubId): void {
   });
 }
 
-// Nothing runs until a club has been picked. Reloading the page (Enter at
+// Nothing runs until the clubs have been picked. Reloading the page (Enter at
 // full time) comes back here.
-void chooseClub().then(startMatch);
+void chooseFixture().then(startMatch);

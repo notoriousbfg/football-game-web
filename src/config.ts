@@ -118,6 +118,11 @@ export const KEEPER = {
   chaseSpeed: 5.5,
   /** Keepers react to a ball that will reach their line within this many seconds. */
   reactionWindow: 2,
+  /**
+   * How well keepers read a curling shot: 0 = they go where it looks to be
+   * heading as it leaves the boot, 1 = they know exactly where it will bend to.
+   */
+  curveRead: 0.8,
   /** A loose ball in the box slower than this is one the keeper comes out for. */
   chaseBallSpeed: 9,
   /**
@@ -238,13 +243,31 @@ export const KICK = {
   /** A cross reaches its target at this height, ready to be headed. */
   crossArrivalHeight: 1.8,
 
-  /** Upward speed as a share of shot speed. More power lifts the ball more, so a full-power shot from close range clears the bar. */
+  /**
+   * Upward speed as a share of shot speed. More power lifts the ball a
+   * little more, but even a full-power shot from the edge of the box stays
+   * under the bar: power buys pace, which is what beats a keeper.
+   */
   minShotLoft: 0.05,
-  maxShotLoft: 0.32,
+  maxShotLoft: 0.15,
+  /**
+   * Hitting it hard costs control: at full power a player keeps only this
+   * share of their shooting accuracy, both for the dice and for how near
+   * the corner they can place it. Power or placement, not both.
+   */
+  fullPowerAccuracy: 0.55,
   /** Shots home in on the goal only if you are aiming within this angle of it. */
   shotAssistCone: degrees(70),
   /** Up/down while shooting aims this far either side of the goal's centre. */
   shotCornerOffset: 3.1,
+  /**
+   * With neither held, the player picks the side away from the keeper for
+   * themselves. How near the corner they dare aim depends on their shooting
+   * accuracy at that moment (so less when tired): this share of the corner
+   * offset at accuracy 0, rising to three quarters of it at 100. Picking the
+   * corner yourself with up/down always aims for the full offset.
+   */
+  shotPlacement: [0.2, 0.75],
 } as const;
 
 export const TACKLE = {
@@ -493,10 +516,11 @@ export const ATTRIBUTE_EFFECTS = {
   shotPower: [0.78, 1.12],
   /**
    * Shooting curve: how far wide of its target a shot at goal starts out, in
-   * radians, before bending back in. Keepers judge a shot by its early
-   * direction, so a curled shot is harder to read.
+   * radians, before bending back in (0.3 is about 17 degrees: from the edge
+   * of the box the ball swings a metre and a half off the straight line).
+   * Keepers only partly read the bend: see KEEPER.curveRead.
    */
-  shotCurve: [0, 0.13],
+  shotCurve: [0, 0.3],
   /** Interceptions: multiplies BALL.controlRadius when cutting out an opponent's pass. */
   interceptReach: [0.7, 1.4],
   /** Physical again: multiplies how fast fitness drains over the match. */

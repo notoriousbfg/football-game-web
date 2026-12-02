@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Football</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #10141c;
+      }
+      
+
+      /* The canvas is rendered at low resolution and scaled up by a whole
+         number, so every game pixel stays a crisp square. */
+      #game {
+        position: absolute;
+        top: 0;
+        left: 0;
+        image-rendering: pixelated;
+      }
+
+      /* Classes set by hud.ts: no pointer when idle, or ever in fullscreen. */
+      body.pointer-idle,
+      body.pointer-idle *,
+      body.fullscreen,
+      body.fullscreen * {
+        cursor: none !important;
+      }
+
+      /* ...except on the line-up screen, which is worked with the mouse. */
+      body.lineup-open,
+      body.lineup-open * {
+        cursor: default !important;
+      }
+
+      body.lineup-open button {
+        cursor: pointer !important;
+      }
+
+      #hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        font: 700 16px/1.2 ui-monospace, Menlo, Consolas, monospace;
+        color: #fff;
+        text-shadow: 2px 2px 0 #000;
+        letter-spacing: 0.08em;
+      }
+
+      #score {
+        position: absolute;
+        top: 20px;
+        left: 24px;
+        padding: 6px 12px;
+        background: rgba(16, 20, 28, 0.75);
+      }
+
+      #clock {
+        position: absolute;
+        top: 58px;
+        left: 24px;
+        padding: 6px 12px;
+        background: rgba(16, 20, 28, 0.75);
+      }
+
+      #banner {
+        position: absolute;
+        top: 30%;
+        width: 100%;
+        text-align: center;
+        font-size: 60px;
+        color: #ffe14a;
+        text-shadow: 5px 5px 0 #000;
+        visibility: hidden;
+      }
+
+      /* Goalscorers, shown under the banner when paused and at half and full time. */
+      #scorers {
+        position: absolute;
+        top: calc(30% + 96px);
+        left: 50%;
+        transform: translateX(-50%);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 48px;
+        min-width: 560px;
+        padding: 14px 24px;
+        background: rgba(16, 20, 28, 0.85);
+      }
+
+      #scorers[hidden] {
+        display: none;
+      }
+
+      #scorers h3 {
+        margin: 0 0 6px;
+        font-size: inherit;
+        color: #ffe14a;
+      }
+
+      #scorers p {
+        margin: 0 0 4px;
+        font-size: 14px;
+      }
+
+      #scorers-away {
+        text-align: right;
+      }
+
+      #player-card {
+        position: absolute;
+        bottom: 20px;
+        left: 24px;
+        padding: 6px 12px;
+        background: rgba(16, 20, 28, 0.75);
+        white-space: pre;
+      }
+
+      /* The only parts of the HUD that take clicks. */
+      #lineup-button {
+        right: 190px;
+      }
+
+      #controls-button {
+        right: 24px;
+      }
+
+      #controls-button,
+      #lineup-button {
+        position: absolute;
+        top: 20px;
+        padding: 6px 12px;
+        font: inherit;
+        letter-spacing: inherit;
+        color: inherit;
+        text-shadow: inherit;
+        background: rgba(16, 20, 28, 0.75);
+        border: 0;
+        cursor: pointer;
+        pointer-events: auto;
+      }
+
+      #controls-panel {
+        position: absolute;
+        top: 60px;
+        right: 24px;
+        margin: 0;
+        padding: 12px 16px;
+        display: grid;
+        grid-template-columns: auto auto;
+        gap: 6px 18px;
+        font-size: 13px;
+        background: rgba(16, 20, 28, 0.9);
+      }
+
+      #controls-panel[hidden] {
+        display: none;
+      }
+
+      #controls-panel dt {
+        color: #ffe14a;
+      }
+
+      #controls-panel dd {
+        margin: 0;
+      }
+
+      /* ---- Choose-your-club screen (built by render/teamSelect.ts) ---- */
+      #team-select {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 28px;
+        font: 700 15px/1.3 ui-monospace, Menlo, Consolas, monospace;
+        letter-spacing: 0.08em;
+        color: #fff;
+        background: #10141c;
+      }
+
+      #team-select[hidden] {
+        display: none;
+      }
+
+      #team-select h1 {
+        margin: 0;
+        font-size: 34px;
+        color: #ffe14a;
+      }
+
+      #team-select p {
+        margin: 0;
+        color: #8a93a6;
+      }
+
+      #team-select-clubs {
+        display: flex;
+        gap: 28px;
+      }
+
+      #team-select button {
+        display: grid;
+        gap: 8px;
+        width: 320px;
+        padding: 20px;
+        font: inherit;
+        letter-spacing: inherit;
+        text-align: left;
+        color: #c3cad8;
+        background: #1a202c;
+        border: 3px solid transparent;
+        cursor: pointer;
+      }
+
+      #team-select button.picked {
+        border-color: #ffe14a;
+      }
+
+      #team-select .swatch {
+        height: 70px;
+      }
+
+      #team-select .name {
+        font-size: 20px;
+        color: #fff;
+      }
+
+      #team-select .stars {
+        color: #ffe14a;
+      }
+
+      /* ---- Line-up screen (built by render/lineupScreen.ts) ---- */
+      #lineup {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template: auto 1fr / minmax(360px, 46%) 1fr;
+        gap: 16px 24px;
+        padding: 24px 32px;
+        box-sizing: border-box;
+        font: 700 13px/1.25 ui-monospace, Menlo, Consolas, monospace;
+        letter-spacing: 0.06em;
+        color: #fff;
+        background: rgba(16, 20, 28, 0.94);
+      }
+
+      #lineup[hidden] {
+        display: none;
+      }
+
+      #lineup button {
+        font: inherit;
+        letter-spacing: inherit;
+        color: inherit;
+        background: #232b3a;
+        border: 2px solid transparent;
+      }
+
+      #lineup button:hover {
+        border-color: #8a93a6;
+      }
+
+      #lineup .picked,
+      #lineup .chosen {
+        border-color: #ffe14a !important;
+      }
+
+      #lineup-head {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 24px;
+      }
+
+      #lineup-title {
+        font-size: 22px;
+        color: #ffe14a;
+      }
+
+      #lineup-formations {
+        display: flex;
+        gap: 8px;
+        margin-left: auto;
+      }
+
+      #lineup-formations button,
+      #lineup-close {
+        padding: 6px 12px;
+      }
+
+      #lineup-pitch {
+        position: relative;
+        min-height: 0;
+        background: repeating-linear-gradient(#35743f 0 12.5%, #2f6a39 12.5% 25%);
+        outline: 3px solid rgba(255, 255, 255, 0.55);
+        outline-offset: -10px;
+      }
+
+      #lineup .chip {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        display: grid;
+        justify-items: center;
+        gap: 1px;
+        min-width: 104px;
+        padding: 5px 6px;
+        background: rgba(16, 20, 28, 0.82);
+      }
+
+      /* The background is the club's shirt colour, set by lineupScreen.ts. */
+      #lineup .chip .shirt {
+        min-width: 22px;
+        padding: 1px 3px;
+      }
+
+      #lineup .chip .line {
+        font-size: 11px;
+        color: #c3cad8;
+      }
+
+      #lineup .chip .tired {
+        color: #ff8a5c;
+      }
+
+      #lineup-side {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        gap: 16px;
+        min-height: 0;
+        overflow: auto;
+      }
+
+      #lineup-bench {
+        display: grid;
+        gap: 3px;
+      }
+
+      #lineup .row {
+        display: grid;
+        grid-template-columns: 34px 28px 1fr repeat(9, 38px);
+        gap: 4px 10px;
+        padding: 5px 8px;
+        text-align: right;
+      }
+
+      #lineup .row span:nth-child(1),
+      #lineup .row .wide {
+        text-align: left;
+      }
+
+      #lineup .row.head {
+        color: #8a93a6;
+      }
+
+      #lineup .row.gone {
+        color: #5d6577;
+      }
+
+      #lineup-detail {
+        padding: 12px 16px;
+        background: #1a202c;
+      }
+
+      #lineup-detail h3 {
+        margin: 0 0 4px;
+        font-size: 16px;
+        color: #ffe14a;
+      }
+
+      #lineup-detail p {
+        margin: 0 0 10px;
+        color: #c3cad8;
+      }
+
+      /* Three groups of "label ..... score" lines, side by side. */
+      #lineup-detail .scores {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 32px;
+        max-width: 640px;
+      }
+
+      #lineup-detail .score {
+        display: flex;
+        justify-content: space-between;
+        padding: 2px 0;
+      }
+
+      #lineup-detail .part {
+        color: #8a93a6;
+        font-weight: 400;
+        padding-left: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="hud">
+      <div id="score"></div>
+      <div id="clock"></div>
+      <div id="banner"></div>
+      <div id="scorers" hidden>
+        <div id="scorers-home"></div>
+        <div id="scorers-away"></div>
+      </div>
+      <div id="player-card"></div>
+      <button id="lineup-button" type="button" tabindex="-1">LINE-UP (L)</button>
+      <button id="controls-button" type="button" tabindex="-1">CONTROLS (H)</button>
+      <dl id="controls-panel" hidden>
+        <dt>ARROWS</dt><dd>Move / aim</dd>
+        <dt>SHIFT</dt><dd>Sprint</dd>
+        <dt>Hold C</dt><dd>Pass</dd>
+        <dt>Hold X</dt><dd>Lob / cross</dd>
+        <dt>Hold Z</dt><dd>Shoot</dd>
+        <dt>Tap Z</dt><dd>Tackle (without the ball) / header</dd>
+        <dt>Z + X</dt><dd>Slide tackle</dd>
+        <dt>SPACE</dt><dd>Switch player</dd>
+        <dt>L</dt><dd>Line-up, substitutions, formation</dd>
+        <dt>P</dt><dd>Pause</dd>
+        <dt>ENTER</dt><dd>New match, back to choosing a team (at full time)</dd>
+        <dt>F</dt><dd>Fullscreen</dd>
+        <dt>H</dt><dd>Show / hide this list</dd>
+      </dl>
+    </div>
+    <div id="lineup" hidden>
+      <div id="lineup-head">
+        <span id="lineup-title"></span>
+        <span id="lineup-subs"></span>
+        <div id="lineup-formations"></div>
+        <button id="lineup-close" type="button" tabindex="-1">BACK TO MATCH (L)</button>
+      </div>
+      <div id="lineup-pitch"></div>
+      <div id="lineup-side">
+        <div id="lineup-bench"></div>
+        <div id="lineup-detail"></div>
+      </div>
+    </div>
+    <div id="team-select">
+      <h1 id="team-select-heading"></h1>
+      <div id="team-select-clubs"></div>
+      <p>CLICK A TEAM, OR USE &larr; &rarr; AND ENTER</p>
+    </div>
+    <script type="module" src="/src/debug.ts"></script>
+  </body>
+</html>
