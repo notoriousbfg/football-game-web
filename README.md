@@ -12,6 +12,13 @@ npm run dev
 
 Open the address it prints. Press `F` for fullscreen.
 
+## Publishing
+
+Every push to `main` builds the game and publishes it to GitHub Pages
+(`.github/workflows/deploy.yml`). One-off setup on GitHub: Settings → Pages →
+Source: **GitHub Actions**. `npm run build` followed by `npm run preview`
+shows the built version locally.
+
 | Key             | Action                                                        |
 | --------------- | ------------------------------------------------------------- |
 | Arrows          | Move                                                          |
