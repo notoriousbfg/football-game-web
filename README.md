@@ -1,0 +1,148 @@
+# Football
+
+A retro, pixel-art football game for the browser. TypeScript and the plain
+Canvas API, no game engine.
+
+## Run
+
+```
+npm install
+npm run dev
+```
+
+Open the address it prints. Press `F` for fullscreen.
+
+| Key             | Action                                                        |
+| --------------- | ------------------------------------------------------------- |
+| Arrows          | Move                                                          |
+| Hold `Shift`    | Sprint: a burst of speed that drains the energy bar under the player |
+| Hold `C`        | Ground pass: longer hold = harder                             |
+| Hold `X`        | Lob: longer hold = further                                    |
+| Hold `Z`        | Shoot: longer hold = harder and higher (up/down picks a corner) |
+| Tap `Z`         | Header, when a high ball is arriving (aim with the arrows)      |
+| `Z`             | Without the ball, a standing tackle: takes the ball off an opponent within reach    |
+| `Z` + `X`       | Slide tackle: lunges in the held direction and knocks the ball away |
+| `Space`         | Switch to the player nearest the ball (only without the ball)   |
+| Arrow + `Space` | Switch to the team-mate in that direction                       |
+
+Press `P` to pause.
+
+The match starts, and restarts after a goal, with a pass back from the centre
+spot.
+
+Throw-ins, corners, goal kicks and free kicks are taken like a pass: turn
+with the arrows, then hold `C` or `X`. A corner can only be passed or lobbed, and only into
+the pitch.
+
+In the final quarter of the pitch a lob becomes a cross: it goes to a
+team-mate in the penalty area whichever way you are facing, arriving at head
+height. Hold longer for a team-mate further away.
+
+## Players, attributes and dice
+
+Each player has eight attributes scored out of 100, kept in
+`src/data/squads.json`: speed, physical, shooting, passing, tackling,
+interceptions, dribbling and vision. Passing is itself made of accuracy, power,
+long and crossing; shooting of accuracy, power and curve. Their rating is the average. A team's
+stand-out players have `"star": true` and a star above their head.
+
+The teams are AFC Bournemouth (you) and Newcastle United. Each team's
+`players` list is its starting eleven: the goalkeeper first, then one player
+per formation slot, in the order the slots appear in `src/sim/formations.ts`.
+To change a line-up, edit the list; the ratings are this game's own guesses.
+
+The mouse pointer hides after a few seconds without moving, and always in
+fullscreen. `H` opens the controls list without it.
+
+Each player also has a `look` (skin, hair colour, hair style, boot colour).
+The options are listed in `src/render/palette.ts`.
+
+A match is two two-minute halves. The clock starts with the first kick of
+each half and then runs without stopping. Players start at
+100% fitness and tire as it goes on, which slows them down; a player who is
+out of breath or worn out also shoots less accurately and with less power.
+
+- `src/sim/attributes.ts` turns scores into game numbers (top speed, sprint
+  time, pass and shot pace, interception reach, how often they make runs).
+  The ranges are `ATTRIBUTE_EFFECTS` in `src/config.ts`.
+- `src/sim/dice.ts` adds luck. Every pass, lob, shot, header and tackle rolls
+  a six-sided die weighted by the relevant attribute. Better players roll
+  well more often, but even a 100 rolls a 1 about one time in twenty. What
+  each face means for a kick is `DICE` in `src/config.ts`.
+
+Kicks are assisted. A faint ring marks the team-mate a pass will lock on to:
+someone within a narrow cone of where you are aiming (the arrows, or the way
+you are facing). With nobody in that cone, or a lob charged for a distance
+nobody is standing at, the ball goes exactly where you aimed.
+
+## Teams and tactics
+
+`TEAMS` in `src/config.ts` sets each side's formation, tactical style and
+skill level:
+
+```ts
+export const TEAMS = {
+  home: { formation: '4213', style: 'counterpress', skill: 'good' },
+  away: { formation: '433', style: 'modernBlock', skill: 'decent' },
+};
+```
+
+- **Formations** (`src/sim/formations.ts`) are ten outfield slots each.
+- **Styles** (`src/sim/tactics.ts`) are `totalFootball`, `counterpress` and
+  `modernBlock`. Each is a short list of numbers: how high and how compact the
+  shape sits with and without the ball, how many players press, and from where.
+- **Skill** (`SKILLS` in `src/config.ts`) sets how fast, how alert and how
+  accurate a team's computer-controlled players are.
+
+## How the code is organised
+
+The game follows the standard loop every engine uses: **read input, update the
+simulation, draw**. Each part lives in its own folder and only talks to the
+next through plain data.
+
+```
+src/
+  config.ts        every tunable number: pitch size, speeds, camera angle
+  main.ts          wires the parts together
+  core/            loop (fixed timestep), keyboard, maths helpers
+  sim/             the rules of the game, in metres and seconds; no drawing
+    world.ts         creates the world; stepWorld() advances it one tick
+    formations.ts    who stands where relative to each other
+    tactics.ts       tactical styles: where the shape sits and who presses
+    ai.ts            computer-controlled outfield players
+    forecast.ts      predicting a loose ball's path, for interceptions
+    player.ts        movement with momentum
+    keeper.ts        what a keeper does when nobody is controlling them
+    tackle.ts        standing and slide tackles
+    ball.ts          flight, bouncing, dribbling, catching, who gathers a loose ball
+    actions.ts       charging kicks, choosing a target, switching player
+    kicks.ts         the physics of each kind of kick
+    match.ts         goals and kick-offs
+    restarts.ts      ball out of play, and taking throw-ins, corners, goal kicks, free kicks
+    offside.ts       the offside line and who is beyond it
+    header.ts        heading a ball in the air
+    attributes.ts    player attributes and what each one changes
+    dice.ts          weighted dice rolls for kicks and tackles
+    attack.ts        runs off the ball: overlap, come short, decoy, cross, edge of box
+  render/          turns the world into pixels; never changes it
+    camera.ts        the broadcast camera: pitch metres -> canvas pixels
+    renderer.ts      per-frame drawing and depth sorting
+    stadium.ts       grass, lines, boards and stands
+    goal.ts          goal frames and nets
+    sprites.ts       player and ball sprites, painted once from code
+```
+
+Three ideas to know:
+
+- **Fixed timestep** (`core/loop.ts`). The simulation always advances in
+  1/120 s steps, so physics is identical on any machine or refresh rate.
+- **Simulation and rendering are separate.** `sim/` works in real pitch
+  coordinates and could run without a screen. `render/` reads it and draws.
+- **Paint once, copy every frame.** Sprites, the crowd and the board
+  lettering are drawn into off-screen images at start-up. A frame is a few
+  dozen flat shapes and image copies onto a small canvas that the browser
+  scales up.
+
+## Not built yet
+
+Fouls, penalties, substitutions, computer-controlled headers, sound.

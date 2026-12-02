@@ -1,0 +1,154 @@
+import { HALF_LENGTH, HALF_WIDTH, KEEPER, PITCH, PLAYER } from '../config';
+import { clamp, turnTowards, type Vec2 } from '../core/math';
+import { attackDirection, type Player, type World } from './types';
+
+/** A team-mate must be at least this many metres deeper to count as "behind". */
+const BACK_PASS_MIN_DEPTH = 4;
+
+/** Below this speed a player counts as standing still. */
+export const STANDING_SPEED = 0.6;
+
+/**
+ * Moves a player with momentum.
+ *
+ * `move` says where the player wants to go (length 0..1). Rather than
+ * snapping to that direction, the current velocity is pulled towards the
+ * wanted velocity at a limited rate. That is what makes arrow-key movement
+ * feel fluid: changes of direction become short curves, and starting and
+ * stopping take a moment. `agility` scales how quickly the pull happens:
+ * below 1 the curves are wider and stopping takes longer.
+ */
+export function movePlayer(player: Player, move: Vec2, maxSpeed: number, dt: number, agility = 1): void {
+  const { vel } = player;
+  const wantsToMove = move.x !== 0 || move.y !== 0;
+
+  const changeX = move.x * maxSpeed - vel.x;
+  const changeY = move.y * maxSpeed - vel.y;
+  const change = Math.hypot(changeX, changeY);
+  const maxChange = (wantsToMove ? PLAYER.acceleration : PLAYER.braking) * agility * dt;
+
+  if (change <= maxChange) {
+    vel.x += changeX;
+    vel.y += changeY;
+  } else {
+    vel.x += (changeX / change) * maxChange;
+    vel.y += (changeY / change) * maxChange;
+  }
+
+  player.distanceRun += Math.hypot(vel.x, vel.y) * dt;
+  advance(player, dt);
+}
+
+/** A player sliding or diving can't steer: they keep their direction while friction slows them. */
+export function slidePlayer(player: Player, friction: number, dt: number): void {
+  const { vel } = player;
+  const speed = Math.hypot(vel.x, vel.y);
+  if (speed > 0) {
+    const slowed = Math.max(0, speed - friction * dt) / speed;
+    vel.x *= slowed;
+    vel.y *= slowed;
+  }
+  advance(player, dt);
+}
+
+function advance(player: Player, dt: number): void {
+  const { pos, vel } = player;
+  pos.x += vel.x * dt;
+  pos.y += vel.y * dt;
+
+  // Players may leave the pitch but not climb the advertising boards.
+  const limitX = HALF_LENGTH + PITCH.runoff - 1;
+  const limitY = HALF_WIDTH + PITCH.runoff - 1;
+  pos.x = clamp(pos.x, -limitX, limitX);
+  pos.y = clamp(pos.y, -limitY, limitY);
+}
+
+/** Turns the body to follow the direction of travel. */
+export function faceVelocity(player: Player, dt: number): void {
+  const { vel } = player;
+  if (Math.hypot(vel.x, vel.y) < STANDING_SPEED) return;
+  player.facing = turnTowards(player.facing, Math.atan2(vel.y, vel.x), PLAYER.turnRate * dt);
+}
+
+/** Turns the body towards a point on the pitch. */
+export function facePoint(player: Player, point: Vec2, dt: number): void {
+  const angle = Math.atan2(point.y - player.pos.y, point.x - player.pos.x);
+  player.facing = turnTowards(player.facing, angle, PLAYER.turnRate * dt);
+}
+
+/** Sliding or diving: committed to a direction and not on their feet. */
+/** How far off the ground a jumping keeper is right now, in metres. */
+export function jumpLiftOf(player: Player): number {
+  if (player.action !== 'jump') return 0;
+  return KEEPER.jumpHeight * Math.sin((Math.PI * player.actionTime) / KEEPER.jumpDuration);
+}
+
+export function isOnTheFloor(player: Player): boolean {
+  return player.action === 'slideTackle' || player.action === 'dive';
+}
+
+const runMove = { x: 0, y: 0 };
+
+/** Heads for a point at up to `speed`, easing off on arrival so the player settles on it. */
+export function runTowards(player: Player, point: Vec2, speed: number, dt: number): void {
+  const offsetX = point.x - player.pos.x;
+  const offsetY = point.y - player.pos.y;
+  const distance = Math.hypot(offsetX, offsetY);
+
+  const effort = distance > 1e-6 ? Math.min(1, distance) / distance : 0;
+  runMove.x = offsetX * effort;
+  runMove.y = offsetY * effort;
+  movePlayer(player, runMove, speed, dt);
+}
+
+/** Nudges apart any two players standing on top of each other. */
+export function separatePlayers(players: Player[]): void {
+  const space = PLAYER.personalSpace;
+  for (let i = 0; i < players.length; i++) {
+    const a = players[i];
+    if (isOnTheFloor(a)) continue;
+    for (let j = i + 1; j < players.length; j++) {
+      const b = players[j];
+      if (isOnTheFloor(b)) continue;
+
+      const offsetX = b.pos.x - a.pos.x;
+      const offsetY = b.pos.y - a.pos.y;
+      const distance = Math.hypot(offsetX, offsetY);
+      if (distance >= space || distance < 1e-6) continue;
+
+      const push = (space - distance) / 2 / distance;
+      a.pos.x -= offsetX * push;
+      a.pos.y -= offsetY * push;
+      b.pos.x += offsetX * push;
+      b.pos.y += offsetY * push;
+    }
+  }
+}
+
+/** The closest outfield team-mate who is nearer their own goal than this player: the one to pass back to. */
+export function nearestTeamMateBehind(world: World, player: Player): Player | null {
+  const direction = attackDirection(player.team);
+  let nearest: Player | null = null;
+  let nearestDistance = Infinity;
+  for (const mate of world.players) {
+    if (mate === player || mate.team !== player.team || !mate.slot) continue;
+    const behindBy = (player.pos.x - mate.pos.x) * direction;
+    if (behindBy < BACK_PASS_MIN_DEPTH) continue;
+    const distance = Math.hypot(mate.pos.x - player.pos.x, mate.pos.y - player.pos.y);
+    if (distance < nearestDistance) {
+      nearest = mate;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
+/** Distance from a player to the nearest opponent. */
+export function spaceAround(world: World, player: Player): number {
+  let space = Infinity;
+  for (const other of world.players) {
+    if (other.team === player.team) continue;
+    space = Math.min(space, Math.hypot(other.pos.x - player.pos.x, other.pos.y - player.pos.y));
+  }
+  return space;
+}

@@ -1,0 +1,629 @@
+/**
+ * Every tunable number in the game lives here.
+ *
+ * The simulation works in real-world units: metres, seconds, radians.
+ * The pitch origin is the centre spot. +x runs towards the goal the home
+ * team attacks, +y runs towards the far touchline, +z is up.
+ */
+
+const degrees = (value: number) => (value * Math.PI) / 180;
+
+export const PITCH = {
+  length: 105,
+  width: 68,
+  /** Grass between the lines and the advertising boards. The ball stays inside this. */
+  runoff: 5,
+  penaltyAreaDepth: 16.5,
+  penaltyAreaWidth: 40.32,
+  goalAreaDepth: 5.5,
+  goalAreaWidth: 18.32,
+  penaltySpotDistance: 11,
+  centreCircleRadius: 9.15,
+  cornerArcRadius: 1,
+  goalWidth: 7.32,
+  goalHeight: 2.44,
+  goalDepth: 2,
+} as const;
+
+export const HALF_LENGTH = PITCH.length / 2;
+export const HALF_WIDTH = PITCH.width / 2;
+
+export const VIEW = {
+  /**
+   * A broadcast-style camera: it sits beyond the near touchline, looks straight
+   * across the pitch and down at `tilt`, and slides sideways to follow play.
+   */
+  tilt: degrees(35),
+  /**
+   * Metres from the camera to the spot it is looking at. Further away means
+   * less perspective (far players shrink less), like a longer TV lens.
+   */
+  distance: 150,
+  /** Zoom at the centre of the screen, in game pixels. Lower = more pitch on screen. */
+  pixelsPerMetre: 22,
+  /** The game is drawn roughly this many pixels tall, then scaled up to fill the window. */
+  targetHeight: 1080,
+  /** How quickly the camera catches up with the ball (higher = tighter). */
+  cameraStiffness: 3.5,
+  /** The camera looks this many seconds ahead of the ball along its velocity. */
+  cameraLead: 0.35,
+} as const;
+
+/** The bird's-eye view in the corner of the screen. Sizes in game pixels. */
+export const MINIMAP = {
+  pixelsPerMetre: 2.25,
+  /** Gap between the map and the right edge of the screen, */
+  margin: 16,
+  /** and the bottom edge. */
+  marginBottom: 16,
+  /** 0 = invisible, 1 = solid. */
+  opacity: 0.6,
+} as const;
+
+/** Sprinting: a burst of extra speed that uses up a player's energy. */
+export const SPRINT = {
+  /**
+   * Top speed while sprinting, in metres per second, for a typical player.
+   * Sprinting evens players out: a slow defender at full tilt is still slower
+   * than a quick forward, but by much less than when they are both running
+   * normally (see ATTRIBUTE_EFFECTS.sprintSpeed).
+   */
+  speed: 10.2,
+  /**
+   * Above normal running pace a player has momentum: they gain speed, turn
+   * and slow down at only this share of the usual rate. Sprinting is for
+   * covering ground, not for tight spaces.
+   */
+  agility: 0.4,
+  /** Share of sprint speed kept with the ball at their feet: not much more than a normal dribble, */
+  withBall: 0.8,
+  /** and they turn this much less sharply while sprinting with it. */
+  dribbleAgility: 0.5,
+  /** Seconds for an empty bar to refill (for an average player; see ATTRIBUTE_EFFECTS). */
+  recoveryTime: 9,
+  /** Once empty, the bar must refill this far before sprinting works again. */
+  restartLevel: 0.2,
+
+  /** At most this many computer-controlled players per team sprint on an attacking run at once. */
+  maxRunners: 2,
+  /** They only set off with at least this much energy, */
+  runMinEnergy: 0.5,
+  /** and only if the run is at least this long, in metres. */
+  runMinDistance: 6,
+} as const;
+
+export const PLAYER = {
+  /** Players are nudged apart if they get closer than this. */
+  personalSpace: 0.8,
+  runSpeed: 7.2,
+  dribbleSpeed: 6.4,
+  /** How hard a player can change velocity (m/s²). Lower = more momentum, wider turns. */
+  acceleration: 26,
+  /** Deceleration when no direction is held. */
+  braking: 20,
+  /** Radians per second the body can rotate. */
+  turnRate: 11,
+  /** Distance covered per animation frame of the run cycle. */
+  strideLength: 0.55,
+  /** Solid part of a player that the ball bounces off. */
+  bodyRadius: 0.45,
+  bodyHeight: 1.8,
+  kickAnimationTime: 0.25,
+} as const;
+
+export const KEEPER = {
+  /** Shuffling along the line to stay level with the ball. */
+  speed: 3.2,
+  /** Coming out to collect a loose ball. */
+  chaseSpeed: 5.5,
+  /** Keepers react to a ball that will reach their line within this many seconds. */
+  reactionWindow: 2,
+  /** A loose ball in the box slower than this is one the keeper comes out for. */
+  chaseBallSpeed: 9,
+  /**
+   * Sweeping up: the keeper also leaves the box for a loose ball within this
+   * many metres of their goal line,
+   */
+  sweepRange: 34,
+  /** as long as they would get there this many seconds before any opponent. */
+  sweepMargin: 0.7,
+  /** How fast they run when they do. */
+  sweepSpeed: 6.8,
+  /** Outside the box they can't pick it up, so they kick it away after this many seconds. */
+  sweepKickDelay: 0.35,
+  /** Keepers reach a wider, taller area than outfield players. */
+  reach: 0.7,
+  reachHeight: 2.4,
+  /** Balls arriving faster than this are parried instead of caught. */
+  catchSpeed: 20,
+  /** A keeper dives if a shot is this many seconds away and too wide to reach on foot. */
+  diveTime: 0.5,
+  /** Sideways speed at the start of a dive, and how quickly it slows. */
+  diveSpeed: 7.5,
+  diveFriction: 6,
+  /** Reach while at full stretch, for the first `diveWindow` seconds of the dive. */
+  diveReach: 1.3,
+  diveWindow: 0.7,
+  /** Total time from take-off to being back on their feet. */
+  diveDuration: 1.3,
+  /** How far off their line they stand. */
+  lineOffset: 1,
+  /** Seconds with the ball at their feet before picking it up (only inside their own box). */
+  pickUpDelay: 1,
+  /** Seconds a computer-controlled keeper holds the ball before releasing it. */
+  holdTime: 1.5,
+  /** Where the ball sits when held in the hands. */
+  holdHeight: 1.1,
+  holdDistance: 0.35,
+  /** A keeper only plays it short to a team-mate with no opponent within this distance. */
+  shortPassSpace: 12,
+  /** Otherwise they kick long, to a team-mate between these distances away. */
+  longKickMin: 25,
+  longKickMax: 55,
+
+  /** How high a jump lifts the keeper's reach, and how long they are in the air. */
+  jumpHeight: 0.9,
+  jumpDuration: 0.6,
+  /** They jump for a ball that will be overhead and above standing reach this many seconds from now. */
+  jumpLookAhead: 0.3,
+  /** They come off their line for a high ball that will drop within this many seconds, */
+  highBallWindow: 2,
+  /** aiming to meet it at this height. */
+  catchHeight: 2.8,
+} as const;
+
+export const BALL = {
+  /** A curling ball stops bending once it is rolling slower than this. */
+  spinStopSpeed: 6,
+  gravity: 13,
+  /** Constant deceleration while rolling on grass (m/s²). */
+  rollingFriction: 3.5,
+  /** Share of vertical speed kept on each bounce. */
+  bounciness: 0.55,
+  /** Share of horizontal speed kept on each bounce. */
+  bounceGrip: 0.75,
+  /** Below this vertical speed the ball stops bouncing and rolls. */
+  minBounceSpeed: 1.2,
+  /** Share of speed kept when hitting a player or an advertising board. */
+  deflection: 0.45,
+  /** A player gathers a loose ball inside this radius and below this height. */
+  controlRadius: 1,
+  controlHeight: 1.2,
+  /** How far in front of the feet the ball sits while dribbling. */
+  carryDistance: 0.75,
+  /** How tightly the ball follows the feet while dribbling. */
+  carryStiffness: 18,
+  /** After a kick, the kicker cannot re-gather the ball for this long. */
+  pickupLockTime: 0.35,
+} as const;
+
+export const KICK = {
+  /** Holding a kick button this long gives full power. */
+  fullChargeTime: 0.9,
+
+  /**
+   * Assistance: a kick only locks on to a team-mate within this angle of
+   * where you are aiming. Outside it the ball goes exactly where you aimed.
+   */
+  assistCone: degrees(30),
+  /** How strongly being off-line counts against a candidate, relative to distance. */
+  assistAnglePenalty: 2.5,
+  minPassDistance: 3,
+
+  /** Ground pass speed for a tap and for a full charge. */
+  minPassSpeed: 9,
+  maxPassSpeed: 27,
+  /** Speed the ball should still have when an assisted ground pass arrives. */
+  passArrivalSpeed: 5,
+  /** An under-hit pass is topped up to reach its target if it is short by no more than this factor. */
+  passAssist: 1.35,
+
+  lobAngle: degrees(40),
+  /** Where a lob lands for a tap and for a full charge. */
+  minLobDistance: 14,
+  maxLobDistance: 60,
+  /** A lob locks on to a team-mate whose distance is within this share of the charged distance. */
+  lobTolerance: 0.35,
+  /** Lobs are aimed to land slightly short and bounce on to the target. */
+  lobShortfall: 0.93,
+
+  minShotSpeed: 15,
+  maxShotSpeed: 31,
+  /** Passes are aimed this far ahead of a moving team-mate (1 = exactly where they will be). */
+  leadFactor: 0.8,
+  /** Rough ground speed of a lob, used to judge how far to lead it. */
+  lobCruiseSpeed: 15,
+  /** Within this distance of the opposition goal line, a lob is a cross into the box. */
+  crossZone: 26,
+  /** A cross reaches its target at this height, ready to be headed. */
+  crossArrivalHeight: 1.8,
+
+  /** Upward speed as a share of shot speed. More power lifts the ball more, so a full-power shot from close range clears the bar. */
+  minShotLoft: 0.05,
+  maxShotLoft: 0.32,
+  /** Shots home in on the goal only if you are aiming within this angle of it. */
+  shotAssistCone: degrees(70),
+  /** Up/down while shooting aims this far either side of the goal's centre. */
+  shotCornerOffset: 3.1,
+} as const;
+
+export const TACKLE = {
+  /**
+   * A player on the ball shields it with their body: a standing tackle from
+   * further round than this from the way they are facing can't reach it.
+   */
+  shieldArc: degrees(100),
+  /**
+   * A player standing still on the ball (see AI.dawdleTime) is easier to rob:
+   * only this share of their dribbling counts in the dice contest.
+   */
+  standingStillDribbling: 0.3,
+  /** A tackler who loses the dice roll is left flat-footed for this long. */
+  missStun: 0.35,
+  /** A standing tackle wins the ball if it is this close during the first `standingWindow` seconds. */
+  standingReach: 1.5,
+  standingWindow: 0.15,
+  /** Total time a standing tackle takes, including the recovery after a miss. */
+  standingDuration: 0.35,
+  /** You move at this share of normal speed while making a standing tackle. */
+  standingSpeedFactor: 0.5,
+  /** Pressing shoot this soon after tackle still counts as pressing both together. */
+  chordWindow: 0.1,
+
+  /** Speed at the start of a slide. Friction then slows it to a stop. */
+  slideSpeed: 9.5,
+  slideFriction: 9,
+  /** The slide knocks the ball away if it gets this close during the first `slideWindow` seconds. */
+  slideReach: 1.1,
+  slideWindow: 0.6,
+  /** Total time on the floor before the player is back in control. */
+  slideDuration: 1,
+  /** Speed the ball is knocked away at, in the direction of the slide. */
+  slideKnockSpeed: 8,
+
+  /** Balls above this height can't be tackled. */
+  maxBallHeight: 0.6,
+  /** A player who has just been tackled can't move or touch the ball for this long. */
+  stunTime: 0.6,
+} as const;
+
+export const RESTART = {
+  /** Half the width of the ball: it is out once the whole of it has crossed the line. */
+  ballRadius: 0.11,
+  /** Seconds the game pauses on a decision before the restart is set up. */
+  deadBallTime: 1.2,
+  /** Seconds a restart must wait before the user can take it. */
+  minWait: 0.5,
+  /** Seconds a computer-controlled player waits before taking one. */
+  computerDelay: 1.6,
+  /** Opponents are moved back this far from the ball. */
+  clearDistance: 9.15,
+  /** Goal kicks are taken this far either side of the middle of the six-yard line. */
+  goalKickOffset: 4,
+  /** A throw is held this high, and is much weaker than a kick. */
+  throwHeight: 1.9,
+  throwPower: 0.35,
+  /**
+   * A corner must be played into the pitch: the taker can aim up to this far
+   * either side of the diagonal that points in from the corner flag.
+   */
+  cornerAimArc: degrees(38),
+} as const;
+
+export const OFFSIDE = {
+  /** A player must be this far beyond the line to be given offside. */
+  tolerance: 0.3,
+  /** Computer-controlled attackers try to stay this far onside. */
+  safetyMargin: 1,
+  /**
+   * Whether a player can be offside straight from a goal kick. In the real
+   * laws they can't; here they can, so a keeper can't simply launch it to a
+   * forward waiting behind the defence.
+   */
+  fromGoalKicks: true,
+} as const;
+
+export const HEADER = {
+  /** The ball can be headed between these heights... */
+  minHeight: 1.2,
+  maxHeight: 2.5,
+  /** ...when it is within this distance of the player. */
+  reach: 2.6,
+  /** A tap of the button is remembered for this long while the ball arrives. */
+  callTime: 3,
+  /** Within this distance of goal, a header aimed at goal is a headed shot. */
+  shotRange: 20,
+  shotSpeed: 17,
+  /** Upward speed of a headed shot (negative = headed downwards). */
+  shotLift: -1,
+  maxPassSpeed: 15,
+  passLift: 1.5,
+  /** Speed when there is nobody to aim at. */
+  looseSpeed: 12,
+} as const;
+
+/** Runs made off the ball when attacking (see sim/attack.ts). Distances in metres. */
+export const ATTACK = {
+  /** The ball counts as "wide" this far from the middle of the pitch... */
+  wideChannel: 14,
+  /** ...and as in the final third this far up the pitch from the team's own goal. */
+  finalThird: 70,
+
+  /** A full-back overlaps once the ball is this far up the pitch, */
+  overlapFrom: 35,
+  /** running this far beyond the ball, */
+  overlapLead: 14,
+  /** this close to the touchline. */
+  touchlineGap: 3,
+
+  /** A midfielder coming short stands this far behind the ball and this far to one side. */
+  shortDepth: 5,
+  shortWidth: 9,
+
+  /** Forwards switch between holding position and making a run every `runPeriod` seconds. */
+  runPeriod: 4,
+  /** Offsets each player's timing so they don't all run together. */
+  runStagger: 1.7,
+  /** How far from the middle a striker's channel run and a winger's run inside end up. */
+  channel: 13,
+  insideChannel: 9,
+
+  /** Where forwards go for a cross, as distances from the middle of the goal. */
+  nearPost: 2.5,
+  farPost: 6.5,
+
+  /** Midfielders waiting for a shot stand this far outside the box, this far either side of centre. */
+  edgeOfBoxGap: 3,
+  edgeOfBoxWidth: 7,
+} as const;
+
+export const MARKING = {
+  /** A defender picks up an attacker who comes within this distance of their position, */
+  radius: 8,
+  /** and moves this share of the way from their position towards them. */
+  tightness: 0.65,
+  /** They stand this far goal-side of the attacker. */
+  goalSide: 1.5,
+} as const;
+
+/** Fixed numbers the computer-controlled players use, whatever their skill. */
+export const AI = {
+  /** Share of full speed used when just holding position in the team's shape. */
+  jogEffort: 0.85,
+  /**
+   * Tracking back: when the other team has the ball, anyone it has got this
+   * many metres behind runs back to their place flat out instead of jogging,
+   */
+  recoverWhenBeatenBy: 3,
+  /** and sprints if they have this far to go (and the energy for it). */
+  recoverSprintDistance: 10,
+  /**
+   * Standing on the ball invites a challenge: once its owner has moved slower
+   * than `dawdleSpeed` for `dawdleTime` seconds, the other team sends someone
+   * to close them down wherever they are, even if its style is to sit back.
+   */
+  dawdleSpeed: 2,
+  dawdleTime: 1.2,
+  /** Against someone standing on the ball they always go for the tackle, and wait this share of the usual time between tries. */
+  dawdleTackleCooldown: 0.5,
+  /** A throw-in or free kick goes to a team-mate at least this far away, */
+  minSetPieceDistance: 4,
+  /** with at least this much room around them, in metres. */
+  setPieceSpace: 3,
+  /**
+   * At a throw-in the nearest team-mate comes short to offer an easy ball:
+   * this far infield of the thrower, and this far back towards their own goal.
+   * Opponents have to stand further off than that, so they are always free.
+   */
+  throwInSupport: { infield: 6, back: 2 },
+  /** The thrower waits up to this many extra seconds for them to arrive (within `shortThrow` metres). */
+  throwInPatience: 2.5,
+  shortThrow: 10,
+  /** With nobody at all in range, a throw-in is lobbed this far infield. */
+  throwInDistance: 16,
+  /**
+   * A player holding the team's shape stays put until their place in it has
+   * moved this far from them, plus `shapeSlackPerMetre` for every metre they
+   * are from the ball. So players near the ball adjust constantly, while
+   * those far from it only shift when the play has really moved.
+   */
+  shapeSlack: 1,
+  shapeSlackPerMetre: 0.12,
+  /** The player already closing down the ball keeps the job unless a team-mate is this much closer. */
+  pressSwitchMargin: 2,
+  /**
+   * A player on the wrong side of the ball (it is between them and their own
+   * goal) counts as this much further away when choosing who closes it down,
+   * so a defender in front of the ball takes over from one chasing behind it.
+   */
+  pressFromBehindPenalty: 10,
+  /** They attempt a tackle once the ball is within this share of a standing tackle's reach. */
+  tackleRange: 0.85,
+  /** They consider a slide tackle when the ball is between these distances away. */
+  slideFrom: 2.2,
+  slideTo: 4,
+  /** They shoot from within this distance of goal. */
+  /** Closer to goal than this, a player with the ball settled always shoots. */
+  shootRange: 15,
+  /** Out to this distance they sometimes try their luck from range. */
+  longShotRange: 28,
+  /**
+   * Chance per second of a long shot just outside shootRange, for a player
+   * with shooting power 100. It falls away to nothing at longShotRange, and
+   * weaker strikers of the ball try it less.
+   */
+  longShotChance: 0.5,
+  /** An opponent this close, and not behind them, makes a player on the ball look for a pass. */
+  pressureRadius: 5,
+  minPassDistance: 8,
+  maxPassDistance: 26,
+  /** Their passes are hit this much harder than the bare minimum to arrive, so they are harder to cut out. */
+  passFirmness: 1.3,
+  /** With time on the ball they only pass to someone at least this far further forward. */
+  forwardPassGain: 3,
+  /** Under pressure with nothing on ahead, they may pass back, but no further than this. */
+  maxBackPass: 10,
+  clearanceDistance: 40,
+  /** Rough average speed of a pass, for judging how far ahead of a runner to play it. */
+  passPace: 14,
+  /** A pass is not on if an opponent stands within this distance of its path. */
+  laneWidth: 3,
+} as const;
+
+/**
+ * What each player attribute changes, as [value at a score of 0, value at 100].
+ * Most are multipliers on a number defined elsewhere in this file.
+ */
+export const ATTRIBUTE_EFFECTS = {
+  /** Speed: multiplies PLAYER.runSpeed. */
+  runSpeed: [0.62, 1.15],
+  /** Dribbling: speed with the ball as a share of the player's own running speed, */
+  dribbleSpeed: [0.7, 0.97],
+  /** and how sharply they turn with it, as a multiple of PLAYER.acceleration. */
+  dribbleAgility: [0.45, 1.25],
+  /** Speed again: multiplies SPRINT.speed. A much narrower range than runSpeed. */
+  sprintSpeed: [0.88, 1.08],
+  /** Physical: seconds of sprinting in a full energy bar, */
+  sprintDuration: [1.5, 4],
+  /** and a multiplier on SPRINT.recoveryTime. */
+  sprintRecovery: [1.5, 0.6],
+  /** Passing: multiplies the speed of a ground pass. */
+  passPace: [0.88, 1.12],
+  /** Shooting power: multiplies the speed of a shot. */
+  shotPower: [0.78, 1.12],
+  /**
+   * Shooting curve: how far wide of its target a shot at goal starts out, in
+   * radians, before bending back in. Keepers judge a shot by its early
+   * direction, so a curled shot is harder to read.
+   */
+  shotCurve: [0, 0.13],
+  /** Interceptions: multiplies BALL.controlRadius when cutting out an opponent's pass. */
+  interceptReach: [0.7, 1.4],
+  /** Physical again: multiplies how fast fitness drains over the match. */
+  fitnessDrain: [1.6, 0.6],
+  /** Vision: the chance of spotting each opportunity to make an attacking run. */
+  runChance: [0.2, 1],
+} as const;
+
+/**
+ * How far off a kick is for each face of the die, worst roll (1) first and
+ * a perfect roll (6) last. See sim/dice.ts for how the die is rolled.
+ */
+export const DICE = {
+  /** Ground passes: aim error in radians, and power error as a share of the speed. */
+  passAngle: [0.2, 0.1, 0.05, 0.025, 0.01, 0],
+  passPower: [0.25, 0.15, 0.08, 0.04, 0.02, 0],
+  /** Shots: aim error in radians, rolled with shooting accuracy. */
+  shotAngle: [0.22, 0.13, 0.08, 0.045, 0.02, 0],
+  /** Lobs and crosses: aim error in radians, and distance error as a share of the distance. */
+  lobAngle: [0.28, 0.16, 0.09, 0.05, 0.02, 0],
+  lobDistance: [0.3, 0.18, 0.1, 0.05, 0.02, 0],
+} as const;
+
+/**
+ * How a team's computer-controlled players make decisions. Each team is given one
+ * of these in TEAMS below. How well they then carry those decisions out depends
+ * on each player's attributes.
+ */
+export const SKILLS = {
+  good: {
+    /** Do they read where a moving ball is going, or just run at where it is now? */
+    anticipates: true,
+    /** Seconds between tackle attempts, and the chance they go through with each one. */
+    tackleCooldown: 1,
+    tackleChance: 0.7,
+    /** Chance, each time they could, of sliding in from further away instead. */
+    slideChance: 0.3,
+    /** Seconds on the ball before they can do anything with it. */
+    decisionTime: 0.4,
+    /** Seconds they will dribble before looking for a pass anyway. */
+    holdTime: 1.5,
+    /** Seconds after a shot is struck before the keeper can dive for it. */
+    keeperReaction: 0.2,
+  },
+  decent: {
+    anticipates: true,
+    tackleCooldown: 1.8,
+    tackleChance: 0.5,
+    slideChance: 0.2,
+    decisionTime: 0.5,
+    holdTime: 3.5,
+    keeperReaction: 0.25,
+  },
+  terrible: {
+    anticipates: false,
+    tackleCooldown: 2.2,
+    tackleChance: 0.3,
+    slideChance: 0,
+    decisionTime: 1.2,
+    holdTime: 3.5,
+    keeperReaction: 0.45,
+  },
+} as const;
+
+/** The line-ups. Formations are in sim/formations.ts and styles in sim/tactics.ts. */
+export const TEAMS = {
+  home: { formation: '4213', style: 'counterpress', skill: 'good' },
+  away: { formation: '433', style: 'modernBlock', skill: 'decent' },
+} as const;
+
+export const CONTROL = {
+  /** Space + arrow picks a team-mate within this angle of the arrow direction. */
+  switchCone: degrees(75),
+  switchAnglePenalty: 2,
+  /** Plain Space looks at where the ball will be this many seconds from now, */
+  switchLookAhead: 0.6,
+  /**
+   * and when the other team has it, counts a player they have already run
+   * past as this many metres further away, so you get a defender who is
+   * still between the ball and your goal.
+   */
+  switchBeatenPenalty: 10,
+} as const;
+
+export const MATCH = {
+  goalCelebrationTime: 2.2,
+  /** Seconds in each half. The clock never stops, and there is no added time. */
+  halfLength: 120,
+  /** Seconds the half-time message is shown before the second half kicks off. */
+  halfTimePause: 4,
+} as const;
+
+/**
+ * Fitness: every player starts the match at 100% and tires as it goes on.
+ * Unlike sprint energy, it doesn't come back (apart from a little at half-time).
+ */
+export const FITNESS = {
+  /** Share of fitness a typical player loses per minute of play, */
+  drainPerMinute: 0.06,
+  /** plus this much for every second spent sprinting. */
+  drainPerSprintSecond: 0.012,
+  /** Share of fitness everyone gets back at half-time. */
+  halfTimeRecovery: 0.08,
+  /** Top speed at 0% fitness, as a share of the player's speed when fresh. */
+  speedWhenSpent: 0.75,
+  /** How quickly sprint energy refills at 0% fitness, as a share of normal. */
+  recoveryWhenSpent: 0.4,
+} as const;
+
+/**
+ * Tired players finish badly. "Out of breath" means the sprint bar: empty
+ * straight after a long sprint, full again a few seconds later. "Spent"
+ * means match fitness, which only goes down.
+ */
+export const FATIGUE = {
+  /** Share of their shooting accuracy a player keeps with an empty sprint bar, */
+  shootingOutOfBreath: 0.15,
+  /** and at 0% fitness. The two multiply together, then the dice are rolled. */
+  shootingWhenSpent: 0.4,
+  /** Share of their shot power kept with an empty sprint bar. */
+  shotPowerOutOfBreath: 0.72,
+  /**
+   * On top of the dice, a shot hit with an empty sprint bar can be this many
+   * radians off line (about 17 degrees). Scales down as the bar refills.
+   */
+  wildShotAngle: 0.3,
+} as const;
+
+/** Simulation steps per second. Fixed, so physics behaves identically on every machine. */
+export const SIMULATION_RATE = 120;

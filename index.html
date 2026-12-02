@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Football</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #10141c;
+      }
+
+      /* The canvas is rendered at low resolution and scaled up by a whole
+         number, so every game pixel stays a crisp square. */
+      #game {
+        position: absolute;
+        top: 0;
+        left: 0;
+        image-rendering: pixelated;
+      }
+
+      /* Classes set by hud.ts: no pointer when idle, or ever in fullscreen. */
+      body.pointer-idle,
+      body.pointer-idle *,
+      body.fullscreen,
+      body.fullscreen * {
+        cursor: none !important;
+      }
+
+      #hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        font: 700 16px/1.2 ui-monospace, Menlo, Consolas, monospace;
+        color: #fff;
+        text-shadow: 2px 2px 0 #000;
+        letter-spacing: 0.08em;
+      }
+
+      #score {
+        position: absolute;
+        top: 20px;
+        left: 24px;
+        padding: 6px 12px;
+        background: rgba(16, 20, 28, 0.75);
+      }
+
+      #clock {
+        position: absolute;
+        top: 58px;
+        left: 24px;
+        padding: 6px 12px;
+        background: rgba(16, 20, 28, 0.75);
+      }
+
+      #banner {
+        position: absolute;
+        top: 30%;
+        width: 100%;
+        text-align: center;
+        font-size: 60px;
+        color: #ffe14a;
+        text-shadow: 5px 5px 0 #000;
+        visibility: hidden;
+      }
+
+      #player-card {
+        position: absolute;
+        bottom: 20px;
+        left: 24px;
+        padding: 6px 12px;
+        background: rgba(16, 20, 28, 0.75);
+        white-space: pre;
+      }
+
+      /* The only parts of the HUD that take clicks. */
+      #controls-button {
+        position: absolute;
+        top: 20px;
+        right: 24px;
+        padding: 6px 12px;
+        font: inherit;
+        letter-spacing: inherit;
+        color: inherit;
+        text-shadow: inherit;
+        background: rgba(16, 20, 28, 0.75);
+        border: 0;
+        cursor: pointer;
+        pointer-events: auto;
+      }
+
+      #controls-panel {
+        position: absolute;
+        top: 60px;
+        right: 24px;
+        margin: 0;
+        padding: 12px 16px;
+        display: grid;
+        grid-template-columns: auto auto;
+        gap: 6px 18px;
+        font-size: 13px;
+        background: rgba(16, 20, 28, 0.9);
+      }
+
+      #controls-panel[hidden] {
+        display: none;
+      }
+
+      #controls-panel dt {
+        color: #ffe14a;
+      }
+
+      #controls-panel dd {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="hud">
+      <div id="score"></div>
+      <div id="clock"></div>
+      <div id="banner"></div>
+      <div id="player-card"></div>
+      <button id="controls-button" type="button" tabindex="-1">CONTROLS (H)</button>
+      <dl id="controls-panel" hidden>
+        <dt>ARROWS</dt><dd>Move / aim</dd>
+        <dt>SHIFT</dt><dd>Sprint</dd>
+        <dt>Hold C</dt><dd>Pass</dd>
+        <dt>Hold X</dt><dd>Lob / cross</dd>
+        <dt>Hold Z</dt><dd>Shoot</dd>
+        <dt>Tap Z</dt><dd>Tackle (without the ball) / header</dd>
+        <dt>Z + X</dt><dd>Slide tackle</dd>
+        <dt>SPACE</dt><dd>Switch player</dd>
+        <dt>P</dt><dd>Pause</dd>
+        <dt>ENTER</dt><dd>New match (at full time)</dd>
+        <dt>F</dt><dd>Fullscreen</dd>
+        <dt>H</dt><dd>Show / hide this list</dd>
+      </dl>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

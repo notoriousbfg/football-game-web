@@ -1,0 +1,102 @@
+import { BALL, DICE, KICK } from '../config';
+import { passPaceOf, shootingNowOf, shotCurveOf, shotPowerOf, wildShotAngleOf } from './attributes';
+import { kickBall } from './ball';
+import { kickError, rollDie } from './dice';
+import type { Ball, Player } from './types';
+
+/**
+ * The physics of each kind of kick. Who to aim at is decided elsewhere.
+ *
+ * This is also where a kick stops being a perfect plan and becomes what the
+ * player actually manages: every kick rolls a die weighted by the kicker's
+ * passing or shooting, and a poor roll sends it off line or at the wrong
+ * strength.
+ */
+
+/** Speed a ground pass needs to cover `distance` against friction and still arrive moving. */
+export function passSpeedToReach(distance: number): number {
+  return Math.sqrt(KICK.passArrivalSpeed ** 2 + 2 * BALL.rollingFriction * distance);
+}
+
+export function groundKick(ball: Ball, kicker: Player, angle: number, speed: number): void {
+  const roll = rollDie(kicker.attributes.passing.accuracy);
+  const actualAngle = angle + kickError(roll, DICE.passAngle);
+  const actualSpeed = speed * passPaceOf(kicker) * (1 + kickError(roll, DICE.passPower));
+  kickBall(ball, kicker, Math.cos(actualAngle) * actualSpeed, Math.sin(actualAngle) * actualSpeed, 0);
+}
+
+/**
+ * A lofted kick that first lands about `distance` away. A cross into the box
+ * is the same kick, judged on the kicker's crossing instead of their long passing.
+ */
+export function lobKick(
+  ball: Ball,
+  kicker: Player,
+  angle: number,
+  distance: number,
+  isCross = false,
+): void {
+  const { passing } = kicker.attributes;
+  const roll = rollDie(isCross ? passing.crossing : passing.long);
+  const actualAngle = angle + kickError(roll, DICE.lobAngle);
+  const actualDistance = distance * (1 + kickError(roll, DICE.lobDistance));
+
+  // Projectile range formula, solved for the launch speed that carries that far.
+  const carry = actualDistance * KICK.lobShortfall;
+  const speed = Math.sqrt((carry * BALL.gravity) / Math.sin(2 * KICK.lobAngle));
+  const forward = speed * Math.cos(KICK.lobAngle);
+  const upward = speed * Math.sin(KICK.lobAngle);
+  kickBall(ball, kicker, Math.cos(actualAngle) * forward, Math.sin(actualAngle) * forward, upward);
+}
+
+/**
+ * A shot aimed at a point in the goal, hit with curl if the kicker has it.
+ * The ball sets off wide of the target, on the side away from the middle of
+ * the goal, and bends back in to arrive where it was aimed.
+ */
+export function shotAtGoal(
+  ball: Ball,
+  kicker: Player,
+  targetX: number,
+  targetY: number,
+  speed: number,
+  loft: number,
+): void {
+  const offsetX = targetX - ball.pos.x;
+  const offsetY = targetY - ball.pos.y;
+  const straight = Math.atan2(offsetY, offsetX);
+
+  // Which way is "wide": towards the nearer post, or a coin toss for a shot down the middle.
+  const outside = targetY !== 0 ? Math.sign(targetY) : Math.random() < 0.5 ? -1 : 1;
+  // Turning anticlockwise moves a shot towards +y when travelling in +x, and the opposite in -x.
+  const startWide = shotCurveOf(kicker) * outside * Math.sign(offsetX);
+
+  drivenKick(ball, kicker, straight + startWide, speed, loft);
+
+  // Over the flight the ball must turn back by twice the angle it started wide by.
+  const flightTime = Math.hypot(offsetX, offsetY) / Math.hypot(ball.vel.x, ball.vel.y);
+  ball.spin = (-2 * startWide) / flightTime;
+}
+
+/** A straight shot: `loft` is the upward speed as a share of `speed`. */
+export function drivenKick(
+  ball: Ball,
+  kicker: Player,
+  angle: number,
+  speed: number,
+  loft: number,
+): void {
+  const roll = rollDie(shootingNowOf(kicker));
+  // Two errors add up: the dice, and a wild swing if the kicker is out of breath.
+  const wild = (Math.random() * 2 - 1) * wildShotAngleOf(kicker);
+  const actualAngle = angle + kickError(roll, DICE.shotAngle) + wild;
+  const actualSpeed = speed * shotPowerOf(kicker);
+  kickBall(
+    ball,
+    kicker,
+    Math.cos(actualAngle) * actualSpeed,
+    Math.sin(actualAngle) * actualSpeed,
+    actualSpeed * loft,
+  );
+  ball.isShot = true;
+}

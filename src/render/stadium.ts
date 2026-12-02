@@ -1,0 +1,231 @@
+import { HALF_LENGTH, HALF_WIDTH, PITCH } from '../config';
+import { seededRandom } from '../core/math';
+import type { Camera } from './camera';
+import { createMarkings } from './markings';
+import { BOARDS, COLOURS } from './palette';
+import { createCanvas, plotLine, type Context } from './pixels';
+
+/**
+ * Everything that never moves: grass, markings, boards and stands.
+ *
+ * With a perspective camera the pitch changes shape on screen as the camera
+ * slides, so it is redrawn every frame. That is cheap because it is only a
+ * few dozen flat shapes and lines. The detailed parts (the crowd and the
+ * board lettering) are painted once here and reused.
+ */
+
+const SURROUND = {
+  trackWidth: 3,
+  boardHeight: 1,
+  boardLength: 10,
+  standDepth: 14,
+  standHeight: 7,
+  stripes: 20,
+  bands: 12,
+  lineThickness: 3,
+} as const;
+
+/** Outer edges of the grass, where the boards stand. */
+const EDGE_X = HALF_LENGTH + PITCH.runoff;
+const EDGE_Y = HALF_WIDTH + PITCH.runoff;
+
+type Point3 = readonly [x: number, y: number, z: number];
+
+/** The banked seating: one shape wrapping the far touchline and both ends. */
+const STAND: readonly Point3[] = [
+  [-EDGE_X, -EDGE_Y, SURROUND.boardHeight],
+  [-EDGE_X, EDGE_Y, SURROUND.boardHeight],
+  [EDGE_X, EDGE_Y, SURROUND.boardHeight],
+  [EDGE_X, -EDGE_Y, SURROUND.boardHeight],
+  [EDGE_X + SURROUND.standDepth, -EDGE_Y, SURROUND.standHeight],
+  [EDGE_X + SURROUND.standDepth, EDGE_Y + SURROUND.standDepth, SURROUND.standHeight],
+  [-EDGE_X - SURROUND.standDepth, EDGE_Y + SURROUND.standDepth, SURROUND.standHeight],
+  [-EDGE_X - SURROUND.standDepth, -EDGE_Y, SURROUND.standHeight],
+];
+
+export class Stadium {
+  private readonly markings = createMarkings();
+  private readonly boards = paintBoardStrip();
+  private readonly crowdTile = paintCrowdTile();
+  private crowd: CanvasPattern | null = null;
+  /** The two alternating mown stripes, each a dithered blend of two greens. */
+  private readonly stripeTiles = [
+    paintGrassTile(COLOURS.grassLight, COLOURS.grassMid),
+    paintGrassTile(COLOURS.grassMid, COLOURS.grassDark),
+  ];
+  private stripes: CanvasPattern[] | null = null;
+  private readonly crowdShift = new DOMMatrix();
+
+  draw(ctx: Context, camera: Camera): void {
+    this.drawStand(ctx, camera);
+    this.drawGrass(ctx, camera);
+    this.drawMarkings(ctx, camera);
+    this.drawBoards(ctx, camera);
+  }
+
+  private drawStand(ctx: Context, camera: Camera): void {
+    this.crowd ??= ctx.createPattern(this.crowdTile, 'repeat')!;
+    // Slide the crowd texture with the camera so it stays attached to the stand.
+    this.crowdShift.e = Math.round(camera.screenX(0, EDGE_Y));
+    this.crowdShift.f = Math.round(camera.screenY(0, EDGE_Y));
+    this.crowd.setTransform(this.crowdShift);
+    fillShape(ctx, camera, STAND, this.crowd);
+  }
+
+  private drawGrass(ctx: Context, camera: Camera): void {
+    // A strip of track along the near side, in front of the camera.
+    fillGround(ctx, camera, -EDGE_X, -EDGE_Y - SURROUND.trackWidth, EDGE_X, -EDGE_Y, COLOURS.track);
+
+    // The dither is fixed to the screen, like a fine mesh over the picture.
+    this.stripes ??= this.stripeTiles.map((tile) => ctx.createPattern(tile, 'repeat')!);
+
+    const stripeWidth = (EDGE_X * 2) / SURROUND.stripes;
+    for (let i = 0; i < SURROUND.stripes; i++) {
+      const x = -EDGE_X + i * stripeWidth;
+      fillGround(ctx, camera, x, -EDGE_Y, x + stripeWidth, EDGE_Y, this.stripes[i % 2]);
+    }
+
+    const bandWidth = (EDGE_Y * 2) / SURROUND.bands;
+    for (let i = 0; i < SURROUND.bands; i += 2) {
+      const y = -EDGE_Y + i * bandWidth;
+      fillGround(ctx, camera, -EDGE_X, y, EDGE_X, y + bandWidth, COLOURS.grassBand);
+    }
+  }
+
+  private drawMarkings(ctx: Context, camera: Camera): void {
+    const { width, height } = ctx.canvas;
+    ctx.fillStyle = COLOURS.line;
+
+    for (const [x0, y0, x1, y1] of this.markings) {
+      const fromX = camera.screenX(x0, y0);
+      const fromY = camera.screenY(x0, y0);
+      const toX = camera.screenX(x1, y1);
+      const toY = camera.screenY(x1, y1);
+
+      // Skip lines that are entirely off one side of the screen.
+      if (Math.max(fromX, toX) < 0 || Math.min(fromX, toX) > width) continue;
+      if (Math.max(fromY, toY) < 0 || Math.min(fromY, toY) > height) continue;
+
+      plotLine(ctx, fromX, fromY, toX, toY, SURROUND.lineThickness);
+    }
+  }
+
+  private drawBoards(ctx: Context, camera: Camera): void {
+    const height = SURROUND.boardHeight;
+
+    // The far boards face the camera squarely, so the pre-painted strip just needs resizing.
+    const left = Math.round(camera.screenX(-EDGE_X, EDGE_Y));
+    const right = Math.round(camera.screenX(EDGE_X, EDGE_Y));
+    const top = Math.round(camera.screenY(0, EDGE_Y, height));
+    const bottom = Math.round(camera.screenY(0, EDGE_Y, 0));
+    ctx.drawImage(this.boards, left, top, right - left, bottom - top);
+
+    // The boards behind each goal are seen almost edge-on.
+    for (const x of [-EDGE_X, EDGE_X]) {
+      const board: Point3[] = [
+        [x, -EDGE_Y, 0],
+        [x, EDGE_Y, 0],
+        [x, EDGE_Y, height],
+        [x, -EDGE_Y, height],
+      ];
+      fillShape(ctx, camera, board, COLOURS.endBoard);
+    }
+  }
+}
+
+function fillShape(
+  ctx: Context,
+  camera: Camera,
+  points: readonly Point3[],
+  fill: string | CanvasPattern,
+): void {
+  ctx.beginPath();
+  for (const [x, y, z] of points) ctx.lineTo(camera.screenX(x, y, z), camera.screenY(x, y, z));
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+/** Fills a rectangle lying flat on the ground. */
+function fillGround(
+  ctx: Context,
+  camera: Camera,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  fill: string | CanvasPattern,
+): void {
+  ctx.beginPath();
+  ctx.moveTo(camera.screenX(x0, y0), camera.screenY(x0, y0));
+  ctx.lineTo(camera.screenX(x1, y0), camera.screenY(x1, y0));
+  ctx.lineTo(camera.screenX(x1, y1), camera.screenY(x1, y1));
+  ctx.lineTo(camera.screenX(x0, y1), camera.screenY(x0, y1));
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+/** A small tile of one green flecked with another, for dithered grass. */
+function paintGrassTile(base: string, fleck: string): HTMLCanvasElement {
+  const [canvas, ctx] = createCanvas(4, 4);
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 4, 4);
+  ctx.fillStyle = fleck;
+  for (const [x, y] of [[0, 0], [2, 1], [1, 2], [3, 3], [2, 3], [0, 2]]) ctx.fillRect(x, y, 1, 1);
+  return canvas;
+}
+
+/** One long image of all the far-side boards, end to end. */
+function paintBoardStrip(): HTMLCanvasElement {
+  const pixelsPerMetre = 24;
+  const count = Math.round((EDGE_X * 2) / SURROUND.boardLength);
+  const boardWidth = Math.round(((EDGE_X * 2) / count) * pixelsPerMetre);
+  const height = SURROUND.boardHeight * pixelsPerMetre;
+  const [canvas, ctx] = createCanvas(boardWidth * count, height);
+
+  ctx.font = `bold ${height - 7}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Shuffle (Fisher-Yates) so each match shows a different run of boards.
+  const order = [...BOARDS];
+  for (let i = order.length - 1; i > 0; i--) {
+    const swap = Math.floor(Math.random() * (i + 1));
+    [order[i], order[swap]] = [order[swap], order[i]];
+  }
+
+  for (let i = 0; i < count; i++) {
+    const board = order[i % order.length];
+    ctx.fillStyle = board.colour;
+    ctx.fillRect(i * boardWidth, 0, boardWidth, height);
+    ctx.fillStyle = 'textColour' in board ? board.textColour : COLOURS.boardText;
+    ctx.fillText(board.text, (i + 0.5) * boardWidth, height / 2 + 1);
+  }
+
+  ctx.fillStyle = COLOURS.boardLip;
+  ctx.fillRect(0, 0, canvas.width, 1);
+  return canvas;
+}
+
+/** A small repeating tile of tiny spectators in rows. */
+function paintCrowdTile(): HTMLCanvasElement {
+  const size = 48;
+  const [canvas, ctx] = createCanvas(size, size);
+  const random = seededRandom(1994);
+
+  ctx.fillStyle = COLOURS.stand;
+  ctx.fillRect(0, 0, size, size);
+
+  for (let row = 0; row < size / 3; row++) {
+    const y = row * 3;
+    for (let x = (row % 2) * 2; x < size; x += 3) {
+      if (random() < 0.4) continue;
+      ctx.fillStyle = COLOURS.crowd[Math.floor(random() * COLOURS.crowd.length)];
+      ctx.fillRect(x, y, 2, 2);
+    }
+    ctx.fillStyle = COLOURS.standStep;
+    ctx.fillRect(0, y + 2, size, 1);
+  }
+  return canvas;
+}

@@ -1,0 +1,259 @@
+import { PLAYER, VIEW } from '../config';
+import { chargePower } from '../sim/actions';
+import { isOnTheFloor, jumpLiftOf, STANDING_SPEED } from '../sim/player';
+import type { Player, World } from '../sim/types';
+import { Camera } from './camera';
+import { drawGoalHalf, GOAL_FAR_DEPTH, GOAL_NEAR_DEPTH } from './goal';
+import { COLOURS, KITS } from './palette';
+import { drawMinimap } from './minimap';
+import type { Context } from './pixels';
+import {
+  createBallSprite,
+  createPlayerSprites,
+  createRingSprite,
+  createShadowSprite,
+  createStarSprite,
+  FACING,
+  FRAME,
+  PLAYER_SPRITE,
+  type PlayerSprites,
+  type Sprite,
+} from './sprites';
+import { Stadium } from './stadium';
+
+/** Something that stands up from the pitch and must be drawn in depth order. */
+interface Drawable {
+  /** Distance across the pitch from the camera. Larger is drawn first. */
+  depth: number;
+  updateDepth(): void;
+  draw(): void;
+}
+
+/**
+ * Outline of the aim arrow in metres, as [ahead of the player, to their left]:
+ * tip, one wing, the notch at the back, the other wing.
+ */
+const AIM_ARROW = [
+  [4.4, 0],
+  [2.6, 1.15],
+  [3.1, 0],
+  [2.6, -1.15],
+] as const;
+
+/** Metres above the pitch at which a star player's marker floats. */
+const STAR_HEIGHT = 2.3;
+const ENERGY_BAR = { width: 28, height: 3, belowFeet: 10 } as const;
+const CHARGE_BAR = { width: 28, height: 5, aboveHead: 2.3 } as const;
+
+/**
+ * Draws the world. The renderer only reads the simulation, never changes it,
+ * so the look of the game can change without touching the rules.
+ */
+export class Renderer {
+  private readonly ctx: Context;
+  private readonly camera = new Camera();
+  private readonly stadium = new Stadium();
+  private readonly ballSprite = createBallSprite();
+  private readonly playerShadow = createShadowSprite(18, 7);
+  private readonly star = createStarSprite();
+  private readonly ballShadow = createShadowSprite(7, 4);
+  private readonly marker = createRingSprite(30, 13, COLOURS.marker);
+  private readonly passTarget = createRingSprite(32, 14, COLOURS.passTarget);
+  private readonly playerSprites = new Map<Player, PlayerSprites>();
+  private readonly drawables: Drawable[] = [];
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly world: World,
+  ) {
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('2D canvas is not available');
+    this.ctx = ctx;
+
+    for (const player of world.players) {
+      const kit = KITS[player.role === 'keeper' ? (`${player.team}Keeper` as const) : player.team];
+      this.playerSprites.set(player, createPlayerSprites(kit, player.look, player.number));
+      this.drawables.push({
+        depth: 0,
+        updateDepth() {
+          this.depth = player.pos.y;
+        },
+        draw: () => this.drawPlayer(player),
+      });
+    }
+
+    const { ball } = world;
+    this.drawables.push({
+      depth: 0,
+      updateDepth() {
+        this.depth = ball.pos.y;
+      },
+      draw: () => this.drawBall(),
+    });
+
+    for (const end of [-1, 1] as const) {
+      this.drawables.push(
+        { depth: GOAL_FAR_DEPTH, updateDepth() {}, draw: () => drawGoalHalf(this.ctx, this.camera, end, 'far') },
+        { depth: GOAL_NEAR_DEPTH, updateDepth() {}, draw: () => drawGoalHalf(this.ctx, this.camera, end, 'near') },
+      );
+    }
+
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+    this.camera.follow(world.ball, Infinity);
+  }
+
+  render(frameTime: number): void {
+    const { ctx, canvas, world, camera } = this;
+
+    camera.follow(world.ball, frameTime);
+
+    ctx.fillStyle = COLOURS.backdrop;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    this.stadium.draw(ctx, camera);
+
+    // Flat things on the grass first: shadows and rings.
+    for (const player of world.players) {
+      this.drawFlat(this.playerShadow, player.pos.x, player.pos.y);
+    }
+    this.drawFlat(this.ballShadow, world.ball.pos.x, world.ball.pos.y);
+    this.drawFlat(this.marker, world.controlled.pos.x, world.controlled.pos.y);
+    if (world.passTarget) {
+      this.drawFlat(this.passTarget, world.passTarget.pos.x, world.passTarget.pos.y);
+    }
+    if (world.ball.owner === world.controlled) this.drawAimArrow(world.controlled);
+
+    // Then everything upright, furthest away first, so nearer things overlap.
+    for (const drawable of this.drawables) drawable.updateDepth();
+    this.drawables.sort((a, b) => b.depth - a.depth);
+    for (const drawable of this.drawables) drawable.draw();
+
+    this.drawEnergyBar();
+    this.drawChargeBar();
+    drawMinimap(ctx, world);
+  }
+
+  /**
+   * The canvas is about VIEW.targetHeight pixels tall and stretched by a
+   * whole number to fill the window, so pixels stay square and sharp. On a
+   * 1080p screen that is one canvas pixel per screen pixel; on a 4K screen
+   * each is doubled, which keeps the amount of drawing per frame the same.
+   */
+  private resize(): void {
+    const { canvas } = this;
+    const pixelSize = Math.max(1, Math.round(window.innerHeight / VIEW.targetHeight));
+    canvas.width = Math.ceil(window.innerWidth / pixelSize);
+    canvas.height = Math.ceil(window.innerHeight / pixelSize);
+    canvas.style.width = `${canvas.width * pixelSize}px`;
+    canvas.style.height = `${canvas.height * pixelSize}px`;
+
+    // Resizing a canvas resets its settings. Keep resized sprites hard-edged.
+    this.ctx.imageSmoothingEnabled = false;
+    this.camera.setViewport(canvas.width, canvas.height);
+  }
+
+  /**
+   * Draws a sprite at a pitch position, sized for its distance from the
+   * camera. The anchor is the point within the sprite (in its own pixels)
+   * that sits exactly on that position.
+   */
+  private drawSprite(sprite: Sprite, x: number, y: number, z: number, anchorX: number, anchorY: number): void {
+    const scale = this.camera.scaleAt(y, z);
+    this.ctx.drawImage(
+      sprite,
+      Math.round(this.camera.screenX(x, y, z) - anchorX * scale),
+      Math.round(this.camera.screenY(x, y, z) - anchorY * scale),
+      Math.round(sprite.width * scale),
+      Math.round(sprite.height * scale),
+    );
+  }
+
+  /** Draws a sprite lying on the grass, centred on a pitch position. */
+  private drawFlat(sprite: Sprite, x: number, y: number): void {
+    this.drawSprite(sprite, x, y, 0, sprite.width / 2, sprite.height / 2);
+  }
+
+  private drawPlayer(player: Player): void {
+    const sprites = this.playerSprites.get(player)!;
+    const sprite = sprites[facingOnScreen(player.facing)][animationFrame(player)];
+    const lift = jumpLiftOf(player);
+    this.drawSprite(sprite, player.pos.x, player.pos.y, lift, PLAYER_SPRITE.anchorX, PLAYER_SPRITE.anchorY);
+    if (player.star) {
+      const { star } = this;
+      this.drawSprite(star, player.pos.x, player.pos.y, STAR_HEIGHT, star.width / 2, star.height);
+    }
+  }
+
+  private drawBall(): void {
+    const { pos } = this.world.ball;
+    this.drawSprite(this.ballSprite, pos.x, pos.y, pos.z, 3.5, 6);
+  }
+
+  /**
+   * A see-through arrowhead on the grass in front of the player with the
+   * ball, showing which way they are facing and so where a kick will go.
+   * Its corners are pitch positions, so it lies flat in perspective.
+   */
+  private drawAimArrow(player: Player): void {
+    const { ctx, camera } = this;
+    const forwardX = Math.cos(player.facing);
+    const forwardY = Math.sin(player.facing);
+
+    ctx.fillStyle = COLOURS.aimArrow;
+    ctx.beginPath();
+    for (const [ahead, across] of AIM_ARROW) {
+      // `ahead` runs along the facing direction, `across` at right angles to it.
+      const x = player.pos.x + forwardX * ahead - forwardY * across;
+      const y = player.pos.y + forwardY * ahead + forwardX * across;
+      ctx.lineTo(camera.screenX(x, y), camera.screenY(x, y));
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  /** Sprint energy, shown under the player you control whenever it isn't full. */
+  private drawEnergyBar(): void {
+    const { ctx, camera } = this;
+    const player = this.world.controlled;
+    if (player.energy >= 1) return;
+
+    const left = Math.round(camera.screenX(player.pos.x, player.pos.y) - ENERGY_BAR.width / 2);
+    const top = Math.round(camera.screenY(player.pos.x, player.pos.y)) + ENERGY_BAR.belowFeet;
+
+    ctx.fillStyle = COLOURS.chargeBack;
+    ctx.fillRect(left - 1, top - 1, ENERGY_BAR.width + 2, ENERGY_BAR.height + 2);
+    ctx.fillStyle = player.exhausted ? COLOURS.energyEmpty : COLOURS.energy;
+    ctx.fillRect(left, top, Math.round(ENERGY_BAR.width * player.energy), ENERGY_BAR.height);
+  }
+
+  /** A small power meter above the player while a kick is being charged. */
+  private drawChargeBar(): void {
+    const { world, ctx, camera } = this;
+    if (!world.charge.kind) return;
+
+    const power = chargePower(world.charge);
+    const { pos } = world.controlled;
+    const left = Math.round(camera.screenX(pos.x, pos.y, CHARGE_BAR.aboveHead) - CHARGE_BAR.width / 2);
+    const top = Math.round(camera.screenY(pos.x, pos.y, CHARGE_BAR.aboveHead));
+
+    ctx.fillStyle = COLOURS.chargeBack;
+    ctx.fillRect(left - 1, top - 1, CHARGE_BAR.width + 2, CHARGE_BAR.height + 2);
+    ctx.fillStyle = power > 0.85 ? COLOURS.chargeFull : COLOURS.chargeFill;
+    ctx.fillRect(left, top, Math.round(CHARGE_BAR.width * power), CHARGE_BAR.height);
+  }
+}
+
+/** Picks the sprite direction that best matches a facing angle on the pitch. */
+function facingOnScreen(facing: number): number {
+  const pointsRight = Math.cos(facing) >= 0;
+  const pointsAway = Math.sin(facing) > 0;
+  if (pointsAway) return pointsRight ? FACING.backRight : FACING.backLeft;
+  return pointsRight ? FACING.frontRight : FACING.frontLeft;
+}
+
+function animationFrame(player: Player): number {
+  if (isOnTheFloor(player)) return FRAME.slide;
+  if (player.kickTimer > 0 || player.action === 'standingTackle') return FRAME.kick;
+  if (Math.hypot(player.vel.x, player.vel.y) < STANDING_SPEED) return FRAME.idle;
+  return FRAME.run + (Math.floor(player.distanceRun / PLAYER.strideLength) % FRAME.runFrames);
+}
