@@ -276,8 +276,8 @@ function movePlayerForStep(world: World, player: Player, intent: Intent, dt: num
     updateEnergy(player, false, dt);
     updateKeeper(world, player, dt);
   } else if (world.phase !== 'goal') {
-    const onARun = player.job === 'run' || player.job === 'recover';
-    updateEnergy(player, onARun && player.sprintRun, dt);
+    // Every job but holding the team's shape may call for a sprint.
+    updateEnergy(player, player.job !== 'shape' && player.sprintRun, dt);
     driveOutfielder(world, player, dt);
   } else {
     movePlayer(player, STANDING_STILL, PLAYER.runSpeed, dt);

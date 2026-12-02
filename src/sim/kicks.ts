@@ -1,4 +1,4 @@
-import { BALL, DICE, KICK } from '../config';
+import { ATTRIBUTE_EFFECTS, BALL, DICE, KICK } from '../config';
 import { passPaceOf, shootingNowOf, shotCurveOf, shotPowerOf, wildShotAngleOf } from './attributes';
 import { kickBall } from './ball';
 import { kickError, rollDie } from './dice';
@@ -51,7 +51,8 @@ export function lobKick(
 }
 
 /**
- * A shot aimed at a point in the goal, hit with curl if the kicker has it.
+ * A shot aimed at a point in the goal, hit with curl if the kicker has it,
+ * and lifted to arrive at a height that goes up with power.
  * The ball sets off wide of the target, on the side away from the middle of
  * the goal, and bends back in to arrive where it was aimed.
  */
@@ -74,17 +75,31 @@ export function shotAtGoal(
   drivenKick(ball, kicker, straight + startWide, power);
 
   // Over the flight the ball must turn back by twice the angle it started wide by.
-  const flightTime = Math.hypot(offsetX, offsetY) / Math.hypot(ball.vel.x, ball.vel.y);
+  const groundSpeed = Math.hypot(ball.vel.x, ball.vel.y);
+  const flightTime = Math.hypot(offsetX, offsetY) / groundSpeed;
   ball.spin = (-2 * startWide) / flightTime;
+
+  // Lift: the upward speed that has the ball at the wanted height when it
+  // reaches the goal, from the projectile equation. More power aims higher.
+  const height = lerp(KICK.shotHeight[0], KICK.shotHeight[1], power);
+  const lift = height / flightTime + (BALL.gravity * flightTime) / 2;
+  const roll = rollDie(shotAccuracyOf(kicker, power));
+  const mishit = groundSpeed * kickError(roll, DICE.shotLift);
+  ball.vel.z = Math.max(0, Math.min(lift, groundSpeed * KICK.maxShotLift) + mishit);
 }
 
 /**
  * The shooting accuracy a player has for a shot of this power (0 to 1): what
  * tiredness leaves them (see shootingNowOf), less the control that hitting it
- * hard costs.
+ * hard costs. Better shooters lose less of it.
  */
 export function shotAccuracyOf(kicker: Player, power: number): number {
-  return shootingNowOf(kicker) * lerp(1, KICK.fullPowerAccuracy, power);
+  const keptAtFullPower = lerp(
+    ATTRIBUTE_EFFECTS.fullPowerControl[0],
+    ATTRIBUTE_EFFECTS.fullPowerControl[1],
+    kicker.attributes.shooting.accuracy / 100,
+  );
+  return shootingNowOf(kicker) * lerp(1, keptAtFullPower, power);
 }
 
 /** A straight shot. `power`, from 0 to 1, sets its pace and how much it rises. */

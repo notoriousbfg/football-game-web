@@ -37,6 +37,7 @@ import {
  *       shape  - stand where the formation and tactical style say
  *       run    - make an attacking run (attack.ts chooses which)
  *       recover - race back into the shape after the ball has got behind them
+ *       mark   - stay with a nearby attacker, goal-side of them
  *       chase  - go and meet a loose ball (this is how passes get intercepted)
  *       press  - close down the opponent on the ball and try to tackle
  *  2. driveOutfielder carries out one player's job, or, if they have the
@@ -125,6 +126,11 @@ export function planTeam(world: World, team: TeamId): void {
     nearest.job = 'press';
     nearest.goTo.x = ball.pos.x;
     nearest.goTo.y = ball.pos.y;
+
+    // Chasing someone who is getting away: sprint, then ease off on arrival.
+    const away = Math.hypot(ball.pos.x - nearest.pos.x, ball.pos.y - nearest.pos.y);
+    const farEnough = away >= (nearest.sprinting ? AI.pressSprintUntil : AI.pressSprintDistance);
+    nearest.sprintRun = farEnough && !nearest.exhausted && nearest !== world.controlled;
   }
 }
 
@@ -177,42 +183,65 @@ function trackBack(world: World, team: TeamId): void {
 }
 
 /**
- * Each defender looks for an attacker near their position and shifts towards
- * them, staying between them and the goal. This is what makes a decoy run
+ * Each defender, and each midfielder once the attack is near enough to goal,
+ * picks up an attacker near their position and goes with them at full
+ * pace, staying between them and the goal. How wide they look and how
+ * tightly they stick comes from the team's Skill. This is what makes a decoy run
  * work: the defender who follows it leaves a gap behind.
  */
-/** Attackers who already have a defender on them: one marker each is enough. */
-const marked = new Set<Player>();
+/** The attackers worth marking, and the players who already have one to mark. */
+const threats: Player[] = [];
+const marking = new Set<Player>();
 
 function markRunners(world: World, team: TeamId): void {
-  const towardsOwnGoal = -attackDirection(team);
-  marked.clear();
+  const { skill } = world.teams[team];
+  const ownGoalX = -attackDirection(team) * HALF_LENGTH;
+  const fromOwnGoal = (attacker: Player) => Math.hypot(attacker.pos.x - ownGoalX, attacker.pos.y);
 
-  for (const defender of world.players) {
-    if (defender.team !== team) continue;
-    const role = defender.slot?.role;
-    if (role !== 'centreBack' && role !== 'fullBack') continue;
+  // The most dangerous attackers, the ones nearest the goal, get their marker first.
+  threats.length = 0;
+  for (const attacker of world.players) {
+    if (attacker.team !== team && attacker.slot && attacker !== world.ball.owner) threats.push(attacker);
+  }
+  threats.sort((a, b) => fromOwnGoal(a) - fromOwnGoal(b));
+  marking.clear();
 
-    let runner: Player | null = null;
-    let nearest: number = MARKING.radius;
-    for (const attacker of world.players) {
-      if (attacker.team === team || !attacker.slot || attacker === world.ball.owner) continue;
-      if (marked.has(attacker)) continue;
-      const distance = Math.hypot(
-        attacker.pos.x - defender.goTo.x,
-        attacker.pos.y - defender.goTo.y,
-      );
+  for (const attacker of threats) {
+    // Midfielders leave attackers alone until they are near enough to goal to be a threat.
+    const midfieldersHelp = fromOwnGoal(attacker) <= MARKING.midfieldersMarkWithin;
+
+    // Whoever's place in the team's shape is nearest to this attacker picks them up.
+    let marker: Player | null = null;
+    let nearest: number = skill.markRadius;
+    for (const defender of world.players) {
+      if (defender.team !== team || marking.has(defender)) continue;
+      const role = defender.slot?.role;
+      const atTheBack = role === 'centreBack' || role === 'fullBack';
+      if (!atTheBack && !(midfieldersHelp && role === 'midfielder')) continue;
+
+      const distance = Math.hypot(attacker.pos.x - defender.goTo.x, attacker.pos.y - defender.goTo.y);
       if (distance < nearest) {
-        runner = attacker;
+        marker = defender;
         nearest = distance;
       }
     }
-    if (!runner) continue;
-    marked.add(runner);
+    if (!marker) continue;
+    marking.add(marker);
+    marker.job = 'mark';
 
-    const markX = runner.pos.x + towardsOwnGoal * MARKING.goalSide;
-    defender.goTo.x = lerp(defender.goTo.x, markX, MARKING.tightness);
-    defender.goTo.y = lerp(defender.goTo.y, runner.pos.y, MARKING.tightness);
+    // Where the attacker is about to be, then a step from there towards the middle of the goal.
+    const attackerX = attacker.pos.x + attacker.vel.x * MARKING.lookAhead;
+    const attackerY = attacker.pos.y + attacker.vel.y * MARKING.lookAhead;
+    const toGoal = Math.hypot(ownGoalX - attackerX, attackerY) || 1;
+    const markX = attackerX + ((ownGoalX - attackerX) / toGoal) * MARKING.goalSide;
+    const markY = attackerY - (attackerY / toGoal) * MARKING.goalSide;
+    marker.goTo.x = lerp(marker.goTo.x, markX, skill.markTightness);
+    marker.goTo.y = lerp(marker.goTo.y, markY, skill.markTightness);
+
+    // Left behind by a run: sprint to catch up, as when tracking back.
+    const adrift = Math.hypot(marker.goTo.x - marker.pos.x, marker.goTo.y - marker.pos.y);
+    const farEnough = marker.sprinting ? adrift > 1 : adrift >= MARKING.sprintWhenAdrift;
+    marker.sprintRun = farEnough && !marker.exhausted && marker !== world.controlled;
   }
 }
 

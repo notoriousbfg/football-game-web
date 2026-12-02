@@ -198,7 +198,7 @@ function reachOf(body: Player): number {
   return stretched ? KEEPER.diveReach : KEEPER.reach;
 }
 
-/** The ball rebounds off a keeper who couldn't hold it. */
+/** The ball rebounds off a keeper who couldn't hold it, or an outfield player in the way of a shot. */
 function bounceOffBody(ball: Ball, body: Player): void {
   if (!isTouching(ball, body)) return;
 
@@ -220,7 +220,7 @@ function bounceOffBody(ball: Ball, body: Player): void {
     ball.vel.y += impulse * normalY;
   }
 
-  // A parry counts as the last touch, for corners and offside.
+  // A parry or a block counts as the last touch, for corners and offside.
   ball.lastKicker = body;
   ball.pickupLock = 0;
   ball.justKicked = true;
@@ -235,6 +235,11 @@ function bounceOffBody(ball: Ball, body: Player): void {
 function gatherLooseBall(world: World): void {
   const { ball } = world;
   if (ball.pos.z > BALL.controlHeight) return;
+
+  if (ball.isShot && Math.hypot(ball.vel.x, ball.vel.y) > BALL.tooHotToControl) {
+    blockShot(world);
+    return;
+  }
 
   let nearest: Player | null = null;
   let nearestDistance = Infinity;
@@ -255,4 +260,19 @@ function gatherLooseBall(world: World): void {
   }
 
   if (nearest) giveBall(world, nearest);
+}
+
+/**
+ * A shot hit hard is too hot to trap. Team-mates of the shooter leave it
+ * alone; an opponent it actually hits has blocked it, and it bounces off.
+ */
+function blockShot(world: World): void {
+  const { ball } = world;
+  for (const player of world.players) {
+    if (player.role === 'keeper' || player.team === ball.lastKicker?.team) continue;
+    if (isTouching(ball, player)) {
+      bounceOffBody(ball, player);
+      return;
+    }
+  }
 }

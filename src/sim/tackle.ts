@@ -37,11 +37,12 @@ export function updateTackle(world: World, player: Player, dt: number): void {
 
   if (player.action === 'standingTackle') {
     const canWin = live && player.actionTime <= TACKLE.standingWindow && ball.owner !== null;
-    if (canWin && isWinnable(ball, player, TACKLE.standingReach) && !isShielded(ball.owner!, player)) {
-      // In range and not shielded: now it is the tackler's tackling against
-      // the dribbler's dribbling. One roll per tackle.
+    if (canWin && isWinnable(ball, player, TACKLE.standingReach)) {
+      // In range: now it is the tackler's tackling (less of it from behind)
+      // against the dribbler's dribbling. One roll per tackle.
       const owner = ball.owner!;
-      if (winsContest(player.attributes.tackling, dribblingNowOf(ball, owner))) {
+      const tackling = player.attributes.tackling * (isBehind(owner, player) ? TACKLE.fromBehind : 1);
+      if (winsContest(tackling, dribblingNowOf(ball, owner))) {
         owner.stunTimer = TACKLE.stunTime;
         giveBall(world, player);
       } else {
@@ -79,13 +80,13 @@ function dribblingNowOf(ball: Ball, owner: Player): number {
 }
 
 /**
- * Is the player on the ball turned away from the tackler, keeping their body
- * in between? Nobody can shield the ball while sprinting with it.
+ * Is the tackler coming from behind the player on the ball, who has their
+ * body in the way? Nobody can shield the ball while sprinting with it.
  */
-function isShielded(owner: Player, tackler: Player): boolean {
+function isBehind(owner: Player, tackler: Player): boolean {
   if (owner.sprinting) return false;
   const towardsTackler = Math.atan2(tackler.pos.y - owner.pos.y, tackler.pos.x - owner.pos.x);
-  return angleBetween(owner.facing, towardsTackler) > TACKLE.shieldArc;
+  return angleBetween(owner.facing, towardsTackler) > TACKLE.behindArc;
 }
 
 /** Can `tackler` get at the ball: it is low, close, and not a team-mate's or safely in a keeper's hands? */

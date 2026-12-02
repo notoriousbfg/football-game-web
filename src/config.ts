@@ -194,6 +194,8 @@ export const BALL = {
   /** A player gathers a loose ball inside this radius and below this height. */
   controlRadius: 1,
   controlHeight: 1.2,
+  /** A shot travelling faster than this can't be brought under control by an outfield player: it hits them and bounces off, or goes past. */
+  tooHotToControl: 16,
   /** How far in front of the feet the ball sits while dribbling. */
   carryDistance: 0.75,
   /** How tightly the ball follows the feet while dribbling. */
@@ -248,18 +250,21 @@ export const KICK = {
   crossArrivalHeight: 1.8,
 
   /**
-   * Upward speed as a share of shot speed. More power lifts the ball a
-   * little more, but even a full-power shot from the edge of the box stays
-   * under the bar: power buys pace, which is what beats a keeper.
+   * Upward speed as a share of shot speed, for a shot that isn't aimed at
+   * the goal. More power lifts the ball a little more.
    */
   minShotLoft: 0.05,
   maxShotLoft: 0.15,
   /**
-   * Hitting it hard costs control: at full power a player keeps only this
-   * share of their shooting accuracy, both for the dice and for how near
-   * the corner they can place it. Power or placement, not both.
+   * A shot at goal is lifted so that it crosses the goal line at a chosen
+   * height: this high for a tap and this high at full power (the bar is at
+   * 2.44). So a gentle shot is rolled in and a hard one flies for the top
+   * of the net, from any distance. The kicker's accuracy decides how near
+   * to that height it really goes (see DICE.shotLift).
    */
-  fullPowerAccuracy: 0.55,
+  shotHeight: [0.2, 1.9],
+  /** A shot never leaves the foot more steeply than this (upward speed as a share of forward speed). From too far out a weak shot drops short instead. */
+  maxShotLift: 0.4,
   /** Shots home in on the goal only if you are aiming within this angle of it. */
   shotAssistCone: degrees(70),
   /** Up/down while shooting aims this far either side of the goal's centre. */
@@ -276,20 +281,23 @@ export const KICK = {
 
 export const TACKLE = {
   /**
-   * A player on the ball shields it with their body: a standing tackle from
-   * further round than this from the way they are facing can't reach it.
+   * A player on the ball has their body between it and anyone behind them.
+   * A standing tackle from further round than `behindArc` from the way they
+   * are facing can still win it, but it is harder: only this share of the
+   * tackler's tackling counts in the dice contest.
    */
-  shieldArc: degrees(100),
+  behindArc: degrees(100),
+  fromBehind: 0.65,
   /**
    * A player standing still on the ball (see AI.dawdleTime) is easier to rob:
    * only this share of their dribbling counts in the dice contest.
    */
   standingStillDribbling: 0.3,
   /** A tackler who loses the dice roll is left flat-footed for this long. */
-  missStun: 0.35,
+  missStun: 0.2,
   /** A standing tackle wins the ball if it is this close during the first `standingWindow` seconds. */
-  standingReach: 1.5,
-  standingWindow: 0.15,
+  standingReach: 1.9,
+  standingWindow: 0.3,
   /** Total time a standing tackle takes, including the recovery after a miss. */
   standingDuration: 0.35,
   /** You move at this share of normal speed while making a standing tackle. */
@@ -407,12 +415,14 @@ export const ATTACK = {
 } as const;
 
 export const MARKING = {
-  /** A defender picks up an attacker who comes within this distance of their position, */
-  radius: 8,
-  /** and moves this share of the way from their position towards them. */
-  tightness: 0.65,
-  /** They stand this far goal-side of the attacker. */
+  /** They stand this far from the attacker, on the line between them and the goal. */
   goalSide: 1.5,
+  /** They aim for where the attacker will be this many seconds from now, so as not to trail behind a run. */
+  lookAhead: 0.4,
+  /** A marker this far from where they should be sprints to make it up. */
+  sprintWhenAdrift: 4,
+  /** Midfielders only pick up attackers who are within this distance of the goal they are defending. */
+  midfieldersMarkWithin: 45,
 } as const;
 
 /** Fixed numbers the computer-controlled players use, whatever their skill. */
@@ -426,6 +436,10 @@ export const AI = {
   recoverWhenBeatenBy: 3,
   /** and sprints if they have this far to go (and the energy for it). */
   recoverSprintDistance: 10,
+  /** Closing down the player on the ball: sprint (energy allowing) when they are this far away, */
+  pressSprintDistance: 3,
+  /** and ease off again once this close, so as to arrive under control. */
+  pressSprintUntil: 1.5,
   /**
    * Standing on the ball invites a challenge: once its owner has moved slower
    * than `dawdleSpeed` for `dawdleTime` seconds, the other team sends someone
@@ -527,6 +541,13 @@ export const ATTRIBUTE_EFFECTS = {
   /** Shooting power: multiplies the speed of a shot. */
   shotPower: [0.78, 1.12],
   /**
+   * Shooting accuracy also decides how much of it survives hitting the ball
+   * hard: at full power a player keeps this share of their accuracy, for the
+   * dice and for how near the corner they can place it. A wild shooter must
+   * choose power or placement; a great one can have most of both.
+   */
+  fullPowerControl: [0.4, 0.9],
+  /**
    * Shooting curve: how far wide of its target a shot at goal starts out, in
    * radians, before bending back in (0.3 is about 17 degrees: from the edge
    * of the box the ball swings a metre and a half off the straight line).
@@ -551,6 +572,8 @@ export const DICE = {
   passPower: [0.25, 0.15, 0.08, 0.04, 0.02, 0],
   /** Shots: aim error in radians, rolled with shooting accuracy. */
   shotAngle: [0.22, 0.13, 0.08, 0.045, 0.02, 0],
+  /** Shots at goal: error in how steeply the ball leaves the foot, in radians. Over 25 metres, 0.04 is a metre too high or too low. */
+  shotLift: [0.1, 0.06, 0.035, 0.02, 0.01, 0],
   /** Lobs and crosses: aim error in radians, and distance error as a share of the distance. */
   lobAngle: [0.28, 0.16, 0.09, 0.05, 0.02, 0],
   lobDistance: [0.3, 0.18, 0.1, 0.05, 0.02, 0],
@@ -576,6 +599,10 @@ export const SKILLS = {
     holdTime: 1.5,
     /** Seconds after a shot is struck before the keeper can dive for it. */
     keeperReaction: 0.2,
+    /** Marking: they pick up an attacker who comes within `markRadius` metres of their position, */
+    markRadius: 15,
+    /** and move this share of the way from their position towards them (1 = stay right with them). */
+    markTightness: 0.9,
   },
   decent: {
     anticipates: true,
@@ -585,6 +612,8 @@ export const SKILLS = {
     decisionTime: 0.5,
     holdTime: 3.5,
     keeperReaction: 0.25,
+    markRadius: 8,
+    markTightness: 0.65,
   },
   terrible: {
     anticipates: false,
@@ -594,6 +623,8 @@ export const SKILLS = {
     decisionTime: 1.2,
     holdTime: 3.5,
     keeperReaction: 0.45,
+    markRadius: 6,
+    markTightness: 0.4,
   },
 } as const;
 

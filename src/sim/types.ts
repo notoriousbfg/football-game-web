@@ -12,7 +12,7 @@ export type KickKind = 'pass' | 'lob' | 'shoot';
 export type RestartKind = 'kickOff' | 'throwIn' | 'goalKick' | 'corner' | 'freeKick';
 
 /** What a computer-controlled outfield player is currently trying to do (see ai.ts). */
-export type Job = 'shape' | 'run' | 'recover' | 'chase' | 'press';
+export type Job = 'shape' | 'mark' | 'run' | 'recover' | 'chase' | 'press';
 
 /** The attacking run a player is on, if any (see attack.ts). */
 export type AttackMove = 'none' | 'overlap' | 'short' | 'decoy' | 'cross' | 'edge';
