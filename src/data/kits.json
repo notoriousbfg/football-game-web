@@ -1,0 +1,178 @@
+{
+  "arsenal": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#e6e4dc", "socks": "#b8322e", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "astonVilla": {
+    "outfield": {"shirt": "#7a2a3c", "shorts": "#e6e4dc", "socks": "#7fa8c8", "trim": "#7fa8c8", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "bournemouth": {
+    "outfield": {"shirt": "#b8322e", "stripes": "#1e1e22", "shorts": "#1e1e22", "socks": "#1e1e22", "trim": "#b8322e", "number": "#f0ece0"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "brentford": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#1e1e22", "socks": "#1e1e22", "trim": "#1e1e22", "number": "#1e1e22", "stripes": "#e6e4dc"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "brighton": {
+    "outfield": {"shirt": "#3f6fae", "shorts": "#3f6fae", "socks": "#e6e4dc", "trim": "#e6e4dc", "number": "#24345a", "stripes": "#e6e4dc"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "chelsea": {
+    "outfield": {"shirt": "#3f6fae", "shorts": "#3f6fae", "socks": "#e6e4dc", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "coventry": {
+    "outfield": {"shirt": "#7fa8c8", "shorts": "#7fa8c8", "socks": "#7fa8c8", "trim": "#e6e4dc", "number": "#24345a"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "crystalPalace": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#3f6fae", "socks": "#3f6fae", "trim": "#e6e4dc", "number": "#e6e4dc", "stripes": "#3f6fae"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "everton": {
+    "outfield": {"shirt": "#3f6fae", "shorts": "#e6e4dc", "socks": "#e6e4dc", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "fulham": {
+    "outfield": {"shirt": "#e6e4dc", "shorts": "#1e1e22", "socks": "#e6e4dc", "trim": "#1e1e22", "number": "#1e1e22"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "hull": {
+    "outfield": {"shirt": "#d8a23a", "shorts": "#1e1e22", "socks": "#d8a23a", "trim": "#1e1e22", "number": "#1e1e22", "stripes": "#1e1e22"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "ipswich": {
+    "outfield": {"shirt": "#3f6fae", "shorts": "#e6e4dc", "socks": "#3f6fae", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "leeds": {
+    "outfield": {"shirt": "#e6e4dc", "shorts": "#e6e4dc", "socks": "#e6e4dc", "trim": "#3f6fae", "number": "#24345a"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "liverpool": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#b8322e", "socks": "#b8322e", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "manCity": {
+    "outfield": {"shirt": "#7fa8c8", "shorts": "#e6e4dc", "socks": "#7fa8c8", "trim": "#e6e4dc", "number": "#24345a"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "manUnited": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#e6e4dc", "socks": "#1e1e22", "trim": "#1e1e22", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "newcastle": {
+    "outfield": {"shirt": "#e6e4dc", "stripes": "#1e1e22", "shorts": "#1e1e22", "socks": "#1e1e22", "trim": "#e6e4dc", "number": "#d8a83a"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#d8b23a", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "nottmForest": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#e6e4dc", "socks": "#b8322e", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#3f6fae", "shorts": "#24345a", "socks": "#3f6fae", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "sunderland": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#1e1e22", "socks": "#b8322e", "trim": "#1e1e22", "number": "#1e1e22", "stripes": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "tottenham": {
+    "outfield": {"shirt": "#e6e4dc", "shorts": "#24345a", "socks": "#e6e4dc", "trim": "#24345a", "number": "#24345a"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "birmingham": {
+    "outfield": {"shirt": "#3f6fae", "shorts": "#e6e4dc", "socks": "#3f6fae", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "blackburn": {
+    "outfield": {"shirt": "#3f6fae", "shorts": "#e6e4dc", "socks": "#3f6fae", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "bolton": {
+    "outfield": {"shirt": "#e6e4dc", "shorts": "#24345a", "socks": "#e6e4dc", "trim": "#24345a", "number": "#24345a"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "bristolCity": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#e6e4dc", "socks": "#b8322e", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "burnley": {
+    "outfield": {"shirt": "#7a2a3c", "shorts": "#e6e4dc", "socks": "#7a2a3c", "trim": "#7fa8c8", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "cardiff": {
+    "outfield": {"shirt": "#3f6fae", "shorts": "#e6e4dc", "socks": "#3f6fae", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "charlton": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#e6e4dc", "socks": "#b8322e", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "derby": {
+    "outfield": {"shirt": "#e6e4dc", "shorts": "#1e1e22", "socks": "#e6e4dc", "trim": "#1e1e22", "number": "#1e1e22"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "lincoln": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#1e1e22", "socks": "#b8322e", "trim": "#e6e4dc", "number": "#1e1e22", "stripes": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "middlesbrough": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#b8322e", "socks": "#b8322e", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#5a3f7a", "shorts": "#3c2a54", "socks": "#5a3f7a", "trim": "#e6e4dc", "number": "#e6e4dc"}
+  },
+  "millwall": {
+    "outfield": {"shirt": "#24345a", "shorts": "#e6e4dc", "socks": "#24345a", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#c8742e", "shorts": "#1e1e22", "socks": "#c8742e", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "norwich": {
+    "outfield": {"shirt": "#d8b23a", "shorts": "#2f6a3c", "socks": "#d8b23a", "trim": "#2f6a3c", "number": "#1e3d26"},
+    "keeper": {"shirt": "#5a3f7a", "shorts": "#3c2a54", "socks": "#5a3f7a", "trim": "#e6e4dc", "number": "#e6e4dc"}
+  },
+  "portsmouth": {
+    "outfield": {"shirt": "#3f6fae", "shorts": "#e6e4dc", "socks": "#b8322e", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "preston": {
+    "outfield": {"shirt": "#e6e4dc", "shorts": "#24345a", "socks": "#e6e4dc", "trim": "#24345a", "number": "#24345a"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "qpr": {
+    "outfield": {"shirt": "#3f6fae", "shorts": "#e6e4dc", "socks": "#e6e4dc", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "sheffieldUnited": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#1e1e22", "socks": "#1e1e22", "trim": "#1e1e22", "number": "#1e1e22", "stripes": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "southampton": {
+    "outfield": {"shirt": "#c23a34", "stripes": "#e6e4dc", "shorts": "#1e1e22", "socks": "#e6e4dc", "trim": "#e6e4dc", "number": "#1e1e22"},
+    "keeper": {"shirt": "#3f6fae", "shorts": "#2c4f80", "socks": "#3f6fae", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "stoke": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#e6e4dc", "socks": "#e6e4dc", "trim": "#b8322e", "number": "#1e1e22", "stripes": "#e6e4dc"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "swansea": {
+    "outfield": {"shirt": "#e6e4dc", "shorts": "#e6e4dc", "socks": "#e6e4dc", "trim": "#1e1e22", "number": "#1e1e22"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "watford": {
+    "outfield": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "westBrom": {
+    "outfield": {"shirt": "#e6e4dc", "shorts": "#e6e4dc", "socks": "#e6e4dc", "trim": "#24345a", "number": "#b8322e", "stripes": "#24345a"},
+    "keeper": {"shirt": "#d8b23a", "shorts": "#1e1e22", "socks": "#d8b23a", "trim": "#1e1e22", "number": "#1e1e22"}
+  },
+  "westHam": {
+    "outfield": {"shirt": "#7a2a3c", "shorts": "#e6e4dc", "socks": "#7a2a3c", "trim": "#7fa8c8", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  },
+  "wolves": {
+    "outfield": {"shirt": "#cf9632", "shorts": "#1e1e22", "socks": "#cf9632", "trim": "#1e1e22", "number": "#1e1e22"},
+    "keeper": {"shirt": "#7fa8c8", "shorts": "#24345a", "socks": "#7fa8c8", "trim": "#24345a", "number": "#1e1e22"}
+  },
+  "wrexham": {
+    "outfield": {"shirt": "#b8322e", "shorts": "#e6e4dc", "socks": "#b8322e", "trim": "#e6e4dc", "number": "#e6e4dc"},
+    "keeper": {"shirt": "#4f9a5c", "shorts": "#2f6a3c", "socks": "#4f9a5c", "trim": "#1e1e22", "number": "#f0ece0"}
+  }
+}

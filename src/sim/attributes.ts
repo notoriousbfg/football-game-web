@@ -80,12 +80,21 @@ export interface SquadPlayer {
   attributes: Attributes;
 }
 
+/** The divisions, in the order the team picker shows them. */
+export const LEAGUES = {
+  premier: 'PREMIER LEAGUE',
+  championship: 'CHAMPIONSHIP',
+} as const;
+export type League = keyof typeof LEAGUES;
+
 /**
  * One club in data/squads.json. `players` is the starting eleven: the
  * goalkeeper first, then one player for each slot of `formation`, in the
  * order the slots are listed in formations.ts.
  */
 export interface Squad {
+  /** The division they play in: a key of LEAGUES. */
+  league: League;
   name: string;
   /** Three-letter name for the scoreboard. */
   short: string;

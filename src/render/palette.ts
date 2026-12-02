@@ -1,4 +1,6 @@
+import kits from '../data/kits.json';
 import type { ClubId } from '../sim/attributes';
+import type { TeamId } from '../sim/types';
 
 /** Every colour used by the renderer. A muted, slightly dusty 16-bit palette. */
 
@@ -78,24 +80,57 @@ export interface Kit {
   number: string;
 }
 
-/** Each club's colours: what the outfield players wear, and the goalkeeper. */
-export const KITS: Record<ClubId, { outfield: Kit; keeper: Kit }> = {
-  bournemouth: {
-    // Red and black stripes.
-    outfield: { shirt: '#b8322e', stripes: '#1e1e22', shorts: '#1e1e22', socks: '#1e1e22', trim: '#b8322e', number: '#f0ece0' },
-    keeper: { shirt: '#4f9a5c', shorts: '#2f6a3c', socks: '#4f9a5c', trim: '#1e1e22', number: '#f0ece0' },
-  },
-  newcastle: {
-    // Black and white stripes.
-    outfield: { shirt: '#e6e4dc', stripes: '#1e1e22', shorts: '#1e1e22', socks: '#1e1e22', trim: '#e6e4dc', number: '#d8a83a' },
-    keeper: { shirt: '#d8b23a', shorts: '#d8b23a', socks: '#d8b23a', trim: '#1e1e22', number: '#1e1e22' },
-  },
-  southampton: {
-    // Red and white stripes.
-    outfield: { shirt: '#c23a34', stripes: '#e6e4dc', shorts: '#1e1e22', socks: '#e6e4dc', trim: '#e6e4dc', number: '#1e1e22' },
-    keeper: { shirt: '#3f6fae', shorts: '#2c4f80', socks: '#3f6fae', trim: '#1e1e22', number: '#f0ece0' },
-  },
-};
+/** What a club wears: the outfield players' kit and the goalkeeper's. */
+export interface ClubKits {
+  outfield: Kit;
+  keeper: Kit;
+}
+
+/** Each club's home colours live in data/kits.json, under the same names as data/squads.json. */
+export const KITS = kits as Record<ClubId, ClubKits>;
+
+/** Worn by the away team when its own shirts are too like the home team's. */
+const CHANGE_KITS: Kit[] = [
+  { shirt: '#e6e4dc', shorts: '#e6e4dc', socks: '#e6e4dc', trim: '#24345a', number: '#24345a' },
+  { shirt: '#24345a', shorts: '#24345a', socks: '#24345a', trim: '#d8b23a', number: '#d8b23a' },
+  { shirt: '#d8b23a', shorts: '#1e1e22', socks: '#d8b23a', trim: '#1e1e22', number: '#1e1e22' },
+];
+
+/** Shirts closer in colour than this are too hard to tell apart (see colourDistance). */
+const KIT_CLASH = 80;
+
+/**
+ * The kits for a match. The home team always wears its own. The away team
+ * does too unless the shirts clash, in which case it changes into whichever
+ * change kit is least like the home shirt.
+ */
+export function matchKits(home: ClubId, away: ClubId): Record<TeamId, ClubKits> {
+  const homeShirt = KITS[home].outfield;
+  const awayShirt = KITS[away].outfield;
+  if (shirtDistance(homeShirt, awayShirt) >= KIT_CLASH) return { home: KITS[home], away: KITS[away] };
+
+  let change = CHANGE_KITS[0];
+  for (const kit of CHANGE_KITS) {
+    if (shirtDistance(homeShirt, kit) > shirtDistance(homeShirt, change)) change = kit;
+  }
+  return { home: KITS[home], away: { outfield: change, keeper: KITS[away].keeper } };
+}
+
+/** How different two shirts look. A striped shirt is judged by whichever of its colours is closer. */
+function shirtDistance(a: Kit, b: Kit): number {
+  const coloursOf = (kit: Kit) => (kit.stripes ? [kit.shirt, kit.stripes] : [kit.shirt]);
+  let closest = Infinity;
+  for (const one of coloursOf(a)) {
+    for (const other of coloursOf(b)) closest = Math.min(closest, colourDistance(one, other));
+  }
+  return closest;
+}
+
+/** How different two '#rrggbb' colours are: 0 for identical, about 440 for black against white. */
+export function colourDistance(a: string, b: string): number {
+  const channel = (colour: string, offset: number) => parseInt(colour.slice(offset, offset + 2), 16);
+  return Math.hypot(...[1, 3, 5].map((offset) => channel(a, offset) - channel(b, offset)));
+}
 
 /**
  * The options a player's appearance in data/squads.json can name. To add a

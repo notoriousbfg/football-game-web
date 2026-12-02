@@ -1,6 +1,6 @@
 import { HALF_LENGTH, HALF_WIDTH, MINIMAP, PITCH } from '../config';
 import type { TeamId, World } from '../sim/types';
-import { COLOURS, KITS } from './palette';
+import { COLOURS, matchKits } from './palette';
 import type { Context } from './pixels';
 
 /**
@@ -65,20 +65,8 @@ function outline(ctx: Context, x: number, y: number, w: number, h: number): void
   ctx.fillRect(x + w, y, 1, h + 1);
 }
 
-/**
- * Each side's dot colour: its shirt colour, unless the two shirts are too
- * alike to tell apart, in which case the away side is shown in the colour of
- * its stripes instead.
- */
+/** Each side's dot colour: the colour of the shirt it is wearing in this match. */
 function dotColours(world: World): Record<TeamId, string> {
-  const home = KITS[world.teams.home.club].outfield;
-  const away = KITS[world.teams.away.club].outfield;
-  const clash = colourDistance(home.shirt, away.shirt) < 90;
-  return { home: home.shirt, away: clash && away.stripes ? away.stripes : away.shirt };
-}
-
-/** How different two '#rrggbb' colours are: 0 for identical, about 440 for black against white. */
-function colourDistance(a: string, b: string): number {
-  const channel = (colour: string, offset: number) => parseInt(colour.slice(offset, offset + 2), 16);
-  return Math.hypot(...[1, 3, 5].map((offset) => channel(a, offset) - channel(b, offset)));
+  const kits = matchKits(world.teams.home.club, world.teams.away.club);
+  return { home: kits.home.outfield.shirt, away: kits.away.outfield.shirt };
 }

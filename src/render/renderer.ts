@@ -2,10 +2,16 @@ import { HALF_LENGTH, HALF_WIDTH, PLAYER, VIEW } from '../config';
 import { chargePower } from '../sim/actions';
 import { isOnTheFloor, jumpLiftOf, STANDING_SPEED } from '../sim/player';
 import type { SquadPlayer } from '../sim/attributes';
-import { attackDirection, type OffsideReview, type Player, type World } from '../sim/types';
+import {
+  attackDirection,
+  type OffsideReview,
+  type Player,
+  type TeamId,
+  type World,
+} from '../sim/types';
 import { Camera } from './camera';
 import { drawGoalHalf, GOAL_FAR_DEPTH, GOAL_NEAR_DEPTH } from './goal';
-import { COLOURS, KITS } from './palette';
+import { COLOURS, matchKits, type ClubKits } from './palette';
 import { drawMinimap } from './minimap';
 import type { Context } from './pixels';
 import {
@@ -65,6 +71,8 @@ export class Renderer {
   /** Each player's pictures, and whose look they were painted from. */
   private readonly playerSprites = new Map<Player, { of: SquadPlayer; sprites: PlayerSprites }>();
   private readonly drawables: Drawable[] = [];
+  /** What each team is wearing today. */
+  private readonly kits: Record<TeamId, ClubKits>;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -73,6 +81,7 @@ export class Renderer {
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('2D canvas is not available');
     this.ctx = ctx;
+    this.kits = matchKits(world.teams.home.club, world.teams.away.club);
 
     for (const player of world.players) {
       this.drawables.push({
@@ -181,7 +190,7 @@ export class Renderer {
   private spritesFor(player: Player): PlayerSprites {
     let entry = this.playerSprites.get(player);
     if (entry?.of !== player.profile) {
-      const kits = KITS[this.world.teams[player.team].club];
+      const kits = this.kits[player.team];
       const kit = player.role === 'keeper' ? kits.keeper : kits.outfield;
       entry = { of: player.profile, sprites: createPlayerSprites(kit, player.look, player.number) };
       this.playerSprites.set(player, entry);

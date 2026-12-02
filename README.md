@@ -52,11 +52,12 @@ interceptions, dribbling and vision. Passing is itself made of accuracy, power,
 long and crossing; shooting of accuracy, power and curve. Their rating is the average. A team's
 stand-out players have `"star": true` and a star above their head.
 
-The clubs are AFC Bournemouth, Newcastle United and Southampton (a division
-below, and rated accordingly). Each team's
+The clubs are the 20 of the 2026-27 Premier League and the 24 of the
+Championship, with their real first-team players as of December 2026. The
+ratings, looks and kit colours are this game's own guesses. Each team's
 `players` list is its starting eleven: the goalkeeper first, then one player
 per formation slot, in the order the slots appear in `src/sim/formations.ts`.
-To change a line-up, edit the list; the ratings are this game's own guesses.
+To change a line-up, edit the list.
 
 ## Line-up and substitutions
 
@@ -100,8 +101,9 @@ nobody is standing at, the ball goes exactly where you aimed.
 The game opens by asking which club to play as and which to play against.
 Your club plays as the home side (attacking to the right).
 Each club's starting `formation` and tactical `style` are set alongside its
-players in `src/data/squads.json`; its colours are in `KITS` in
-`src/render/palette.ts`. `SIDES` in `src/config.ts` sets how sharp each side's
+players in `src/data/squads.json`; its colours are in `src/data/kits.json`.
+If the two clubs' shirts are too alike, the away side wears a change kit
+(`matchKits` in `src/render/palette.ts`). `SIDES` in `src/config.ts` sets how sharp each side's
 computer-controlled players are.
 
 - **Formations** (`src/sim/formations.ts`) are ten outfield slots each.
