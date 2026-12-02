@@ -2,6 +2,7 @@ import { HALF_LENGTH, HALF_WIDTH, PITCH, RESTART } from '../config';
 import { clamp, wrapAngle } from '../core/math';
 import { takeSetPiece } from './ai';
 import { distribute } from './keeper';
+import { startReview } from './offside';
 import {
   attackDirection,
   isUserTeam,
@@ -41,7 +42,10 @@ export function checkForStoppage(world: World): void {
   const offender = world.pendingOffside;
   world.pendingOffside = null;
   if (offender) {
+    // Wind back to the moment of the pass, and give the free kick where the offender stood then.
+    startReview(world, offender);
     stopPlay(world, 'freeKick', otherTeam(offender.team), offender.pos.x, offender.pos.y);
+    world.phaseTimer = RESTART.offsideReviewTime;
     return;
   }
 
@@ -86,6 +90,7 @@ export function beginRestart(world: World): void {
   if (!restart) return;
   const { spot } = restart;
 
+  world.review = null;
   const taker = chooseTaker(world, restart.kind, restart.team, spot.x, spot.y);
   restart.taker = taker;
   restart.waited = 0;

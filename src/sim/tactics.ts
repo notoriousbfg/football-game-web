@@ -27,6 +27,14 @@ export interface Style {
   /** Without the ball: share of the pitch's width the team covers. */
   defendWidth: number;
 
+  /**
+   * The furthest from their own goal the back line will ever stand (halfway
+   * is 52.5). When the rest of the team pushes on beyond what this allows,
+   * the defenders hold here and the team stretches, leaving cover against
+   * a counter-attack.
+   */
+  highestBackLine: number;
+
   /** How far the whole shape slides across towards the ball's side (0 = not at all, 1 = fully). */
   ballSide: number;
 
@@ -54,6 +62,7 @@ export const STYLES = {
     defendSpan: 36,
     defendDrop: 6,
     defendWidth: 0.72,
+    highestBackLine: 54,
     ballSide: 0.35,
     pressers: 2,
     pressLine: 85,
@@ -72,6 +81,7 @@ export const STYLES = {
     defendSpan: 30,
     defendDrop: 4,
     defendWidth: 0.55,
+    highestBackLine: 46,
     ballSide: 0.5,
     pressers: 2,
     pressLine: 105,
@@ -90,6 +100,7 @@ export const STYLES = {
     defendSpan: 26,
     defendDrop: 18,
     defendWidth: 0.62,
+    highestBackLine: 42,
     ballSide: 0.2,
     pressers: 1,
     pressLine: 55,
@@ -116,8 +127,11 @@ export function shapePosition(team: TeamId, state: TeamState, slot: Slot, ball: 
   // The shape follows the ball up and down the pitch.
   const ballDepth = ballFromOwnGoal(team, ball);
   const middle = ballDepth + (state.hasBall ? style.attackLead : -style.defendDrop);
-  const backLine = clamp(middle - span / 2, DEEPEST_LINE, HIGHEST_FRONT - span);
-  let fromOwnGoal = backLine + slot.depth * span;
+  const wantedBackLine = clamp(middle - span / 2, DEEPEST_LINE, HIGHEST_FRONT - span);
+  const frontLine = wantedBackLine + span;
+  // The defenders only follow so far up the pitch. Beyond that the team stretches.
+  const backLine = Math.min(wantedBackLine, style.highestBackLine);
+  let fromOwnGoal = backLine + slot.depth * (frontLine - backLine);
   // Attackers hold their runs so as not to stray offside.
   if (state.hasBall) fromOwnGoal = Math.min(fromOwnGoal, state.offsideLine - OFFSIDE.safetyMargin);
 

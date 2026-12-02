@@ -13,6 +13,7 @@ export class Hud {
   private readonly clock = document.getElementById('clock')!;
   private readonly banner = document.getElementById('banner')!;
   private readonly card = document.getElementById('player-card')!;
+  private readonly replayTag = document.getElementById('replay-tag')!;
   private readonly scorers = document.getElementById('scorers')!;
   private readonly scorerLists = {
     home: document.getElementById('scorers-home')!,
@@ -86,6 +87,7 @@ export class Hud {
       this.shownBanner = banner;
     }
 
+    this.replayTag.hidden = world.phase !== 'replay';
     this.updateScorers(world, paused);
 
     // Who you are controlling: shirt number, name, star, overall rating and fitness.

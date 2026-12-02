@@ -25,18 +25,31 @@ export function wear(player: Player, profile: SquadPlayer): void {
   player.exhausted = false;
 }
 
+/** Has the match not kicked off yet? Until it has, the team sheet can be changed freely. */
+export function isBeforeKickOff(world: World): boolean {
+  return world.time === 0;
+}
+
 /**
  * Brings a substitute on for a player. Returns false if it isn't allowed:
  * no substitutions left, or that substitute isn't on the bench.
+ *
+ * Before kick-off this is just picking the team: it doesn't use up a
+ * substitution, and the player left out goes onto the bench.
  */
 export function substitute(world: World, off: Player, on: SquadPlayer): boolean {
   const state = world.teams[off.team];
   const place = state.bench.indexOf(on);
-  if (state.subsLeft <= 0 || place === -1) return false;
+  if (place === -1) return false;
 
-  state.bench.splice(place, 1);
-  state.subbedOff.push(off.profile);
-  state.subsLeft--;
+  if (isBeforeKickOff(world)) {
+    state.bench[place] = off.profile;
+  } else {
+    if (state.subsLeft <= 0) return false;
+    state.bench.splice(place, 1);
+    state.subbedOff.push(off.profile);
+    state.subsLeft--;
+  }
   wear(off, on);
   return true;
 }

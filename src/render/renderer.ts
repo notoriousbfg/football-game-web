@@ -1,8 +1,8 @@
-import { PLAYER, VIEW } from '../config';
+import { HALF_LENGTH, HALF_WIDTH, PLAYER, VIEW } from '../config';
 import { chargePower } from '../sim/actions';
 import { isOnTheFloor, jumpLiftOf, STANDING_SPEED } from '../sim/player';
 import type { SquadPlayer } from '../sim/attributes';
-import type { Player, World } from '../sim/types';
+import { attackDirection, type OffsideReview, type Player, type World } from '../sim/types';
 import { Camera } from './camera';
 import { drawGoalHalf, GOAL_FAR_DEPTH, GOAL_NEAR_DEPTH } from './goal';
 import { COLOURS, KITS } from './palette';
@@ -43,6 +43,8 @@ const AIM_ARROW = [
 
 /** Metres above the pitch at which a star player's marker floats. */
 const STAR_HEIGHT = 2.3;
+/** Thickness of the lines on the offside replay, in canvas pixels. */
+const OFFSIDE_LINE_WIDTH = 3;
 const ENERGY_BAR = { width: 28, height: 3, belowFeet: 10 } as const;
 const CHARGE_BAR = { width: 28, height: 5, aboveHead: 2.3 } as const;
 
@@ -106,11 +108,13 @@ export class Renderer {
   render(frameTime: number): void {
     const { ctx, canvas, world, camera } = this;
 
-    camera.follow(world.ball, frameTime);
+    // During an offside replay the picture is of the offender, not the ball.
+    camera.follow(world.review?.offender ?? world.ball, frameTime);
 
     ctx.fillStyle = COLOURS.backdrop;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     this.stadium.draw(ctx, camera);
+    if (world.review) this.drawOffsideLines(world.review);
 
     // Flat things on the grass first: shadows and rings.
     for (const player of world.players) {
@@ -221,6 +225,44 @@ export class Renderer {
     }
     ctx.closePath();
     ctx.fill();
+  }
+
+  /**
+   * The offside replay, drawn the way television does: everything beyond the
+   * offside line is darkened, with one line across the pitch for the
+   * defenders and another through the attacker who was beyond it.
+   */
+  private drawOffsideLines(review: OffsideReview): void {
+    const { ctx } = this;
+    const goalLineX = attackDirection(review.team) * HALF_LENGTH;
+
+    ctx.fillStyle = COLOURS.offsideShade;
+    ctx.beginPath();
+    this.groundPoint(review.lineX, -HALF_WIDTH);
+    this.groundPoint(review.lineX, HALF_WIDTH);
+    this.groundPoint(goalLineX, HALF_WIDTH);
+    this.groundPoint(goalLineX, -HALF_WIDTH);
+    ctx.closePath();
+    ctx.fill();
+
+    this.drawLineAcrossPitch(review.lineX, COLOURS.offsideLine);
+    if (review.offender) this.drawLineAcrossPitch(review.offender.pos.x, COLOURS.offsideAttacker);
+  }
+
+  /** A line from touchline to touchline at one distance up the pitch. */
+  private drawLineAcrossPitch(x: number, colour: string): void {
+    const { ctx } = this;
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = OFFSIDE_LINE_WIDTH;
+    ctx.beginPath();
+    this.groundPoint(x, -HALF_WIDTH);
+    this.groundPoint(x, HALF_WIDTH);
+    ctx.stroke();
+  }
+
+  /** Adds a point on the grass to the shape being drawn. */
+  private groundPoint(x: number, y: number): void {
+    this.ctx.lineTo(this.camera.screenX(x, y), this.camera.screenY(x, y));
   }
 
   /** Sprint energy, shown under the player you control whenever it isn't full. */

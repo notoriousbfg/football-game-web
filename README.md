@@ -66,6 +66,8 @@ buttons to change formation. Click a player and then another to swap them.
 Two players on the pitch trade places; a player on the pitch and a
 substitute is a substitution, and the new player comes on at 100% fitness.
 You get five substitutions, and a player who has gone off can't come back.
+The screen also opens before kick-off, where changes are free: that is
+picking your team, not substituting.
 The substitutes are the `bench` list in `src/data/squads.json`; the rules are
 in `src/sim/lineup.ts` and the screen in `src/render/lineupScreen.ts`.
 
@@ -133,6 +135,7 @@ src/
     actions.ts       charging kicks, choosing a target, switching player
     kicks.ts         the physics of each kind of kick
     match.ts         goals and kick-offs
+    replay.ts        records the last few seconds and plays a goal back in slow motion
     restarts.ts      ball out of play, and taking throw-ins, corners, goal kicks, free kicks
     offside.ts       the offside line and who is beyond it
     header.ts        heading a ball in the air

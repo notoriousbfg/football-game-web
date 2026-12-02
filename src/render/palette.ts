@@ -30,6 +30,10 @@ export const COLOURS = {
   chargeFull: '#d8603a',
   star: '#f2d24a',
   aimArrow: 'rgba(225, 235, 200, 0.4)',
+  // Offside replay: the darkened offside area, the defenders' line and the attacker's line.
+  offsideShade: 'rgba(8, 12, 20, 0.38)',
+  offsideLine: '#4a7de0',
+  offsideAttacker: '#e0483c',
   energy: '#7fc8d8',
   energyEmpty: '#a05048',
   outline: [20, 30, 22] as [number, number, number],

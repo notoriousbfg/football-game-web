@@ -78,6 +78,21 @@
         visibility: hidden;
       }
 
+      /* Shown in the corner while a goal replay is running. */
+      #replay-tag {
+        position: absolute;
+        top: 96px;
+        left: 24px;
+        padding: 6px 12px;
+        color: #10141c;
+        text-shadow: none;
+        background: #ffe14a;
+      }
+
+      #replay-tag[hidden] {
+        display: none;
+      }
+
       /* Goalscorers, shown under the banner when paused and at half and full time. */
       #scorers {
         position: absolute;
@@ -403,6 +418,7 @@
     <div id="hud">
       <div id="score"></div>
       <div id="clock"></div>
+      <div id="replay-tag" hidden>REPLAY &middot; C / X / Z TO SKIP</div>
       <div id="banner"></div>
       <div id="scorers" hidden>
         <div id="scorers-home"></div>

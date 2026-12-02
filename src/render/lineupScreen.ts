@@ -1,6 +1,6 @@
 import { overallOf, passingOf, shootingOf, type SquadPlayer } from '../sim/attributes';
 import { FORMATIONS, type FormationName } from '../sim/formations';
-import { changeFormation, substitute, swapPlaces } from '../sim/lineup';
+import { changeFormation, isBeforeKickOff, substitute, swapPlaces } from '../sim/lineup';
 import { KITS } from './palette';
 import { USER_TEAM, type Player, type World } from '../sim/types';
 
@@ -44,6 +44,7 @@ export class LineupScreen {
   private readonly pitch = document.getElementById('lineup-pitch')!;
   private readonly bench = document.getElementById('lineup-bench')!;
   private readonly detail = document.getElementById('lineup-detail')!;
+  private readonly close = document.getElementById('lineup-close')!;
   private picked: Pick | null = null;
 
   constructor(private readonly world: World) {
@@ -53,7 +54,7 @@ export class LineupScreen {
       // Give the keyboard back to the game, or Space would press the button again.
       opener.blur();
     });
-    document.getElementById('lineup-close')!.addEventListener('click', () => this.toggle());
+    this.close.addEventListener('click', () => this.toggle());
   }
 
   get isOpen(): boolean {
@@ -73,7 +74,10 @@ export class LineupScreen {
     const state = world.teams[USER_TEAM];
 
     this.title.textContent = state.name.toUpperCase();
-    this.subs.textContent = `SUBSTITUTIONS LEFT ${state.subsLeft}`;
+    // Before kick-off you are picking the team, which costs nothing.
+    const picking = isBeforeKickOff(world);
+    this.subs.textContent = picking ? 'PICK YOUR TEAM' : `SUBSTITUTIONS LEFT ${state.subsLeft}`;
+    this.close.textContent = picking ? 'START MATCH (L)' : 'BACK TO MATCH (L)';
 
     this.formations.replaceChildren(
       ...Object.keys(FORMATIONS).map((name) => {
@@ -181,7 +185,7 @@ export class LineupScreen {
     if (!pick) {
       this.detail.replaceChildren(
         element('p', 'hint', 'Click a player, then another, to swap them.'),
-        element('p', 'hint', 'Two on the pitch trade places. One on the pitch and a substitute is a substitution: the new player comes on fresh.'),
+        element('p', 'hint', 'Two on the pitch trade places. One on the pitch and a substitute swaps them: during the match that is a substitution, and the new player comes on fresh.'),
       );
       return;
     }

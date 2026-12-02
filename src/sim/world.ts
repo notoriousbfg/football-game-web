@@ -29,6 +29,7 @@ import {
   separatePlayers,
   slidePlayer,
 } from './player';
+import { createRecorder, record, updateReplay } from './replay';
 import { limitAim, updateRestart } from './restarts';
 import { STYLES } from './tactics';
 import { updateTackle } from './tackle';
@@ -133,12 +134,21 @@ export function createWorld(userClub: ClubId = CLUB_IDS[0], opponent?: ClubId): 
     passTarget: null,
     offsideSuspects: new Set(),
     pendingOffside: null,
+    passSnapshot: {
+      players: players.map(() => ({ x: 0, y: 0, facing: 0 })),
+      ball: { x: 0, y: 0, z: 0 },
+      team: 'home',
+      lineX: 0,
+      offender: null,
+    },
+    review: null,
     header: 0,
     restart: null,
     message: '',
     score: { home: 0, away: 0 },
     goals: [],
     phase: 'play',
+    recorder: createRecorder(players.length),
     half: 1,
     clock: 0,
     phaseTimer: 0,
@@ -151,6 +161,12 @@ export function createWorld(userClub: ClubId = CLUB_IDS[0], opponent?: ClubId): 
 /** Advances the whole game by one fixed time step. */
 export function stepWorld(world: World, intent: Intent, dt: number): void {
   const { ball } = world;
+
+  // A goal replay isn't simulated: the recorder moves everyone, then the game kicks off again.
+  if (world.phase === 'replay') {
+    if (updateReplay(world, intent, dt)) setUpKickOff(world);
+    return;
+  }
   world.time += dt;
 
   // What the person at the keyboard wants.
@@ -181,6 +197,7 @@ export function stepWorld(world: World, intent: Intent, dt: number): void {
     markOffsidePositions(world);
     ball.justKicked = false;
   }
+  if (world.phase === 'play' || world.phase === 'goal') record(world, dt);
   updatePossession(world, dt);
   updateMatch(world, ballXBefore, dt);
 }
@@ -214,7 +231,11 @@ function movePlayerForStep(world: World, player: Player, intent: Intent, dt: num
   const { ball } = world;
 
   const interval = world.phase === 'halfTime' || world.phase === 'fullTime';
-  if (player.action === 'jump' || interval) {
+  if (world.review) {
+    // An offside replay is a freeze-frame: nobody moves until it is over.
+    player.vel.x = 0;
+    player.vel.y = 0;
+  } else if (player.action === 'jump' || interval) {
     // In the air (no steering until they land), or the whistle has gone.
     movePlayer(player, STANDING_STILL, PLAYER.runSpeed, dt);
   } else if (isOnTheFloor(player)) {

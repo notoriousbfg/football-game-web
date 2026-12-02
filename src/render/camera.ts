@@ -1,6 +1,5 @@
 import { HALF_LENGTH, HALF_WIDTH, PITCH, VIEW } from '../config';
-import { clamp, damp } from '../core/math';
-import type { Ball } from '../sim/types';
+import { clamp, damp, type Vec2 } from '../core/math';
 
 /**
  * A TV-gantry camera with real perspective.
@@ -32,8 +31,8 @@ export class Camera {
     this.height = height;
   }
 
-  /** Eases the focus towards a point slightly ahead of the ball. */
-  follow(ball: Ball, frameTime: number): void {
+  /** Eases the focus towards a point slightly ahead of the ball (or of anything else with a position and velocity). */
+  follow(ball: { pos: Vec2; vel: Vec2 }, frameTime: number): void {
     // Stop at the edges so the screen isn't half empty when the ball is in a corner.
     const halfViewX = this.width / 2 / VIEW.pixelsPerMetre;
     const halfViewY = this.height / 2 / (VIEW.pixelsPerMetre * sinTilt);

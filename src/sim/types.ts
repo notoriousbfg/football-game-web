@@ -1,6 +1,7 @@
 import type { Appearance, Attributes, ClubId, SquadPlayer } from './attributes';
 import { HALF_LENGTH, KEEPER, PITCH, type SKILLS } from '../config';
 import type { FormationName, Slot } from './formations';
+import type { Recorder } from './replay';
 import type { Style } from './tactics';
 import type { Vec2, Vec3 } from '../core/math';
 
@@ -148,6 +149,23 @@ export interface TeamState {
 }
 
 /** A stoppage: first decided, then (once `taker` is set) waiting to be taken. */
+/**
+ * A freeze-frame of the moment a ball was played, kept in case it turns out
+ * to be offside. If it does, everyone is put back where they were and the
+ * renderer draws the lines, the way a TV replay does.
+ */
+export interface OffsideReview {
+  /** Where each player stood and faced, in the same order as world.players. */
+  players: { x: number; y: number; facing: number }[];
+  ball: Vec3;
+  /** The team that was attacking. */
+  team: TeamId;
+  /** Pitch x of the offside line: the second-last defender, the ball or halfway. */
+  lineX: number;
+  /** The player penalised, once there is one. */
+  offender: Player | null;
+}
+
 export interface Restart {
   kind: RestartKind;
   /** The team awarded it. */
@@ -178,12 +196,18 @@ export interface World {
   offsideSuspects: Set<Player>;
   /** A suspect who has just touched the ball, waiting to be penalised. */
   pendingOffside: Player | null;
+  /** The freeze-frame taken when the ball was last played with someone in an offside position. */
+  passSnapshot: OffsideReview;
+  /** Set while an offside replay is on screen: it is `passSnapshot`, with the offender filled in. */
+  review: OffsideReview | null;
   /** Seconds left in which a called header will be played (see header.ts). */
   header: number;
   restart: Restart | null;
   /** Shown across the screen while play is stopped. */
   message: string;
-  phase: 'play' | 'goal' | 'deadBall' | 'restart' | 'halfTime' | 'fullTime';
+  phase: 'play' | 'goal' | 'replay' | 'deadBall' | 'restart' | 'halfTime' | 'fullTime';
+  /** The last few seconds of play, kept for the goal replay. */
+  recorder: Recorder;
   /** Which half is being played, and how many seconds of it have gone. */
   half: 1 | 2;
   clock: number;

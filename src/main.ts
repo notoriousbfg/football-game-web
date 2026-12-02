@@ -25,6 +25,8 @@ function startMatch({ you, opponent }: Fixture): void {
   const renderer = new Renderer(canvas, world);
   const hud = new Hud();
   const lineup = new LineupScreen(world);
+  // The match starts on the line-up screen, so the team can be picked before kick-off.
+  lineup.toggle();
 
   let paused = false;
 
@@ -45,7 +47,9 @@ function startMatch({ you, opponent }: Fixture): void {
   window.addEventListener('keydown', (event) => {
     if (event.repeat) return;
     if (event.code === 'KeyP') paused = !paused;
-    if (event.code === 'KeyL' || (event.code === 'Escape' && lineup.isOpen)) lineup.toggle();
+    // L opens and closes the line-up screen; Escape or Enter also close it.
+    const closes = lineup.isOpen && (event.code === 'Escape' || event.code === 'Enter');
+    if (event.code === 'KeyL' || closes) lineup.toggle();
 
     // At full time, Enter starts again from scratch.
     if (event.code === 'Enter' && world.phase === 'fullTime') location.reload();

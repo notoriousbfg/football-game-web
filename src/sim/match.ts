@@ -2,6 +2,7 @@ import { FITNESS, HALF_LENGTH, HALF_WIDTH, KEEPER, MATCH, PITCH } from '../confi
 import { clamp, damp, lerp } from '../core/math';
 import { offsideLine } from './offside';
 import { nearestTeamMateBehind } from './player';
+import { markGoal, resetRecording, startReplay } from './replay';
 import { beginRestart, checkForStoppage } from './restarts';
 import {
   attackDirection,
@@ -28,7 +29,8 @@ export function updateMatch(world: World, ballXBefore: number, dt: number): void
   // The clock starts with the first kick of the half and then never stops.
   // The whistle goes the moment the half is up.
   const waitingForFirstKick = world.clock === 0 && world.restart?.kind === 'kickOff';
-  if (!waitingForFirstKick) world.clock += dt;
+  // It also waits while an offside replay is being shown.
+  if (!waitingForFirstKick && !world.review) world.clock += dt;
   if (world.clock >= MATCH.halfLength) {
     endHalf(world);
     return;
@@ -37,7 +39,8 @@ export function updateMatch(world: World, ballXBefore: number, dt: number): void
   if (world.phase === 'goal') {
     holdBallInNet(ball, dt);
     world.phaseTimer -= dt;
-    if (world.phaseTimer <= 0) setUpKickOff(world);
+    // After the celebration, the goal is shown again before the kick-off.
+    if (world.phaseTimer <= 0) startReplay(world);
     return;
   }
 
@@ -59,6 +62,7 @@ export function updateMatch(world: World, ballXBefore: number, dt: number): void
   if (crossedLine && insideFrame && !carriedByKeeper) {
     const team: TeamId = ball.pos.x > 0 ? 'home' : 'away';
     recordGoal(world, team);
+    markGoal(world);
     ball.owner = null;
     world.score[team] += 1;
     world.kickOffTeam = otherTeam(team);
@@ -114,6 +118,7 @@ function endHalf(world: World): void {
   world.phaseTimer = MATCH.halfTimePause;
   world.message = world.half === 1 ? 'HALF TIME' : 'FULL TIME';
   world.restart = null;
+  world.review = null;
   world.charge.kind = null;
   world.passTarget = null;
 }
@@ -136,6 +141,7 @@ export const FIRST_KICK_OFF: TeamId = 'home';
 
 /** Puts everyone back in their own half with the ball on the centre spot. */
 export function setUpKickOff(world: World): void {
+  resetRecording(world);
   let taker: Player | null = null;
 
   for (const player of world.players) {
@@ -194,6 +200,7 @@ export function setUpKickOff(world: World): void {
   world.passTarget = null;
   world.offsideSuspects.clear();
   world.pendingOffside = null;
+  world.review = null;
   world.header = 0;
   world.restart = { kind: 'kickOff', team: world.kickOffTeam, spot: { x: 0, y: 0 }, taker, waited: 0 };
   world.message = '';

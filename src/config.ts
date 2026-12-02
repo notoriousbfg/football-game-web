@@ -240,6 +240,10 @@ export const KICK = {
   lobCruiseSpeed: 15,
   /** Within this distance of the opposition goal line, a lob is a cross into the box. */
   crossZone: 26,
+  /** A cross is never aimed closer to the goal line than this, however far ahead a runner is led. */
+  crossFromGoalLine: 6,
+  /** With nobody to aim at, a cross drops no further across than this far beyond the middle of the goal. */
+  crossFarPost: 9,
   /** A cross reaches its target at this height, ready to be headed. */
   crossArrivalHeight: 1.8,
 
@@ -315,6 +319,8 @@ export const RESTART = {
   ballRadius: 0.11,
   /** Seconds the game pauses on a decision before the restart is set up. */
   deadBallTime: 1.2,
+  /** An offside is shown as a freeze-frame replay with the lines drawn, for this long instead. */
+  offsideReviewTime: 4,
   /** Seconds a restart must wait before the user can take it. */
   minWait: 0.5,
   /** Seconds a computer-controlled player waits before taking one. */
@@ -612,6 +618,20 @@ export const CONTROL = {
    * still between the ball and your goal.
    */
   switchBeatenPenalty: 10,
+} as const;
+
+/** The slow-motion replay shown after a goal (see sim/replay.ts). */
+export const REPLAY = {
+  /** How many times a second the action is recorded, and how many seconds are kept. */
+  framesPerSecond: 60,
+  keep: 9,
+  /** The replay runs from this long before the ball crossed the line to this long after. */
+  before: 4.5,
+  after: 1,
+  /** Playback speed: 1 is full speed. */
+  speed: 0.65,
+  /** A kick button skips the replay, but not in its first moments (the button may still be held from the shot). */
+  skipAfter: 0.6,
 } as const;
 
 export const MATCH = {

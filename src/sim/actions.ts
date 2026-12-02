@@ -178,6 +178,29 @@ function findLobReceiver(world: World, kicker: Player, aim: number, distance: nu
   return findCrossReceiver(world, kicker, aim, distance) ?? findReceiver(world, kicker, aim, distance);
 }
 
+/** Is a lob from here, aimed this way, a cross? Yes near the opposition goal line, unless aimed back up the pitch. */
+function isCross(kicker: Player, aim: number): boolean {
+  const direction = attackDirection(kicker.team);
+  const fromGoalLine = HALF_LENGTH - kicker.pos.x * direction;
+  const aimingBackwards = Math.cos(aim) * direction < -0.5;
+  return fromGoalLine <= KICK.crossZone && !aimingBackwards;
+}
+
+/**
+ * Pulls the spot a cross is aimed at back into the goalmouth: no closer to
+ * the goal line than a header could be won, and no further across than the
+ * far post. Without this a long hold sends the ball out of play.
+ */
+function keepCrossInPlay(kicker: Player, spot: Vec2): void {
+  const direction = attackDirection(kicker.team);
+  const nearestToGoalLine = HALF_LENGTH - KICK.crossFromGoalLine;
+  if (spot.x * direction > nearestToGoalLine) spot.x = nearestToGoalLine * direction;
+
+  // "Across" means away from the wing the cross is coming from.
+  const wing = Math.sign(kicker.pos.y);
+  if (spot.y * wing < -KICK.crossFarPost) spot.y = -KICK.crossFarPost * wing;
+}
+
 /**
  * In the final quarter of the pitch a lob is assumed to be a cross, so it
  * looks for a team-mate in the penalty area whichever way the kicker is
@@ -185,10 +208,7 @@ function findLobReceiver(world: World, kicker: Player, aim: number, distance: nu
  * long for one at the far post. Aiming back up the pitch turns this off.
  */
 function findCrossReceiver(world: World, kicker: Player, aim: number, distance: number): Player | null {
-  const direction = attackDirection(kicker.team);
-  const fromGoalLine = HALF_LENGTH - kicker.pos.x * direction;
-  const aimingBackwards = Math.cos(aim) * direction < -0.5;
-  if (fromGoalLine > KICK.crossZone || aimingBackwards) return null;
+  if (!isCross(kicker, aim)) return null;
 
   let best: Player | null = null;
   let bestMiss = Infinity;
@@ -248,8 +268,16 @@ function lobPass(world: World, kicker: Player, aim: number, power: number): void
 
   const crossTo = findCrossReceiver(world, kicker, aim, distance);
   const receiver = crossTo ?? findReceiver(world, kicker, aim, distance);
+  const crossing = isCross(kicker, aim);
   if (receiver) {
     leadPoint(world, receiver, KICK.lobCruiseSpeed);
+  } else {
+    // Nobody to aim at: it goes where it was pointed, as far as it was charged.
+    lead.x = ball.pos.x + Math.cos(aim) * distance;
+    lead.y = ball.pos.y + Math.sin(aim) * distance;
+  }
+  if (crossing) keepCrossInPlay(kicker, lead);
+  if (receiver || crossing) {
     const offsetX = lead.x - ball.pos.x;
     const offsetY = lead.y - ball.pos.y;
     angle = Math.atan2(offsetY, offsetX);
@@ -262,7 +290,7 @@ function lobPass(world: World, kicker: Player, aim: number, power: number): void
     distance = (distance + beyond) / KICK.lobShortfall;
   }
 
-  lobKick(ball, kicker, angle, distance, crossTo !== null);
+  lobKick(ball, kicker, angle, distance, crossing);
 }
 
 /**
