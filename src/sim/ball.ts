@@ -41,6 +41,7 @@ export function giveBall(world: World, player: Player): void {
   world.offsideSuspects.clear();
 
   ball.owner = player;
+  ball.lastStriker = player;
   ball.ownedFor = 0;
   ball.heldStillFor = 0;
   ball.fromRestart = null;
@@ -53,6 +54,7 @@ export function giveBall(world: World, player: Player): void {
 export function kickBall(ball: Ball, kicker: Player, vx: number, vy: number, vz: number): void {
   ball.owner = null;
   ball.lastKicker = kicker;
+  ball.lastStriker = kicker;
   ball.pickupLock = BALL.pickupLockTime;
   ball.justKicked = true;
   ball.isShot = false;

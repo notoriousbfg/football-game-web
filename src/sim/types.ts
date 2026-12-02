@@ -1,6 +1,6 @@
-import type { Appearance, Attributes } from './attributes';
+import type { Appearance, Attributes, ClubId, SquadPlayer } from './attributes';
 import { HALF_LENGTH, KEEPER, PITCH, type SKILLS } from '../config';
-import type { Slot } from './formations';
+import type { FormationName, Slot } from './formations';
 import type { Style } from './tactics';
 import type { Vec2, Vec3 } from '../core/math';
 
@@ -20,6 +20,12 @@ export type Skill = (typeof SKILLS)[keyof typeof SKILLS];
 
 export interface Player {
   id: number;
+  /**
+   * Who this is: their entry in data/squads.json. The next few fields are
+   * copied from it. A substitution swaps all of them for someone else's,
+   * while the place on the pitch stays the same (see lineup.ts).
+   */
+  profile: SquadPlayer;
   /** Shirt number. */
   number: number;
   name: string;
@@ -76,6 +82,12 @@ export interface Ball {
   /** Seconds the current owner has been standing still, or nearly, with it. */
   heldStillFor: number;
   lastKicker: Player | null;
+  /**
+   * The last player to have the ball under control or kick it on purpose.
+   * Unlike lastKicker, a deflection or a keeper's parry doesn't change it,
+   * so this is who gets the credit for a goal.
+   */
+  lastStriker: Player | null;
   /** Curl: how fast the ball's direction is turning, in radians per second (0 = straight). */
   spin: number;
   /** Seconds during which `lastKicker` cannot gather the ball again. */
@@ -99,7 +111,26 @@ export interface Charge {
   armed: boolean;
 }
 
+/** One goal, for the list of scorers. */
+export interface Goal {
+  /** The team it counted for. */
+  team: TeamId;
+  scorer: string;
+  /** Minute of a 90-minute match it corresponds to. */
+  minute: number;
+  ownGoal: boolean;
+}
+
 export interface TeamState {
+  /** Which club this side is. */
+  club: ClubId;
+  formationName: FormationName;
+  /** Substitutes who can still come on. */
+  bench: SquadPlayer[];
+  /** Players who have been taken off. They can't return. */
+  subbedOff: SquadPlayer[];
+  /** Substitutions still allowed. */
+  subsLeft: number;
   name: string;
   /** Three-letter name for the scoreboard. */
   short: string;
@@ -141,6 +172,8 @@ export interface World {
   /** The team-mate a pass would lock on to right now, if any. */
   passTarget: Player | null;
   score: Record<TeamId, number>;
+  /** Every goal so far, in the order they were scored. */
+  goals: Goal[];
   /** Players in an offside position when the ball was last played. */
   offsideSuspects: Set<Player>;
   /** A suspect who has just touched the ball, waiting to be penalised. */
@@ -167,9 +200,12 @@ export function attackDirection(team: TeamId): 1 | -1 {
   return team === 'home' ? 1 : -1;
 }
 
+/** The team the person at the keyboard plays as. */
+export const USER_TEAM: TeamId = 'home';
+
 /** Players the keyboard can drive. Everyone else is computer-controlled. */
 export function isUserTeam(player: Player): boolean {
-  return player.team === 'home';
+  return player.team === USER_TEAM;
 }
 
 /** Is this spot inside the penalty area that `team` defends? */

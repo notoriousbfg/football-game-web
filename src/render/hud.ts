@@ -1,4 +1,4 @@
-import type { World } from '../sim/types';
+import { TEAM_IDS, type Goal, type World } from '../sim/types';
 
 /** Milliseconds without mouse movement before the pointer is hidden. */
 const POINTER_IDLE_TIME = 2500;
@@ -13,6 +13,12 @@ export class Hud {
   private readonly clock = document.getElementById('clock')!;
   private readonly banner = document.getElementById('banner')!;
   private readonly card = document.getElementById('player-card')!;
+  private readonly scorers = document.getElementById('scorers')!;
+  private readonly scorerLists = {
+    home: document.getElementById('scorers-home')!,
+    away: document.getElementById('scorers-away')!,
+  };
+  private shownScorers = '';
   private shownScore = '';
   private shownClock = '';
   private shownBanner = '';
@@ -80,6 +86,8 @@ export class Hud {
       this.shownBanner = banner;
     }
 
+    this.updateScorers(world, paused);
+
     // Who you are controlling: shirt number, name, star, overall rating and fitness.
     const { number, name, star, overall, fitness } = world.controlled;
     const card = `${number}  ${name.toUpperCase()}${star ? ' \u2605' : ''}  ${overall}   FIT ${Math.round(fitness * 100)}%`;
@@ -88,4 +96,42 @@ export class Hud {
       this.shownCard = card;
     }
   }
+
+  /** The list of goalscorers: on show while paused and at half and full time. */
+  private updateScorers(world: World, paused: boolean): void {
+    const show = paused || world.phase === 'halfTime' || world.phase === 'fullTime';
+    // A short description of what should be on screen, to tell when it changes.
+    const key = show ? `${world.goals.length}` : 'hidden';
+    if (key === this.shownScorers) return;
+    this.shownScorers = key;
+
+    this.scorers.hidden = !show;
+    if (!show) return;
+
+    for (const team of TEAM_IDS) {
+      const heading = document.createElement('h3');
+      heading.textContent = `${world.teams[team].name.toUpperCase()} ${world.score[team]}`;
+      const lines = scorerLines(world.goals.filter((goal) => goal.team === team)).map((text) => {
+        const line = document.createElement('p');
+        line.textContent = text;
+        return line;
+      });
+      this.scorerLists[team].replaceChildren(heading, ...lines);
+    }
+  }
+}
+
+/**
+ * One line per scorer with the minutes of all their goals, in the order they
+ * first scored: "EVANILSON 12' 67'". Own goals are listed separately, marked (OG).
+ */
+function scorerLines(goals: Goal[]): string[] {
+  const minutes = new Map<string, string[]>();
+  for (const goal of goals) {
+    const name = `${goal.scorer.toUpperCase()}${goal.ownGoal ? ' (OG)' : ''}`;
+    const list = minutes.get(name) ?? [];
+    list.push(`${goal.minute}'`);
+    minutes.set(name, list);
+  }
+  return [...minutes].map(([name, list]) => `${name} ${list.join(' ')}`);
 }

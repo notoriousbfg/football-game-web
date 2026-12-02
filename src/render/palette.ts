@@ -1,3 +1,5 @@
+import type { ClubId } from '../sim/attributes';
+
 /** Every colour used by the renderer. A muted, slightly dusty 16-bit palette. */
 
 export const COLOURS = {
@@ -72,13 +74,18 @@ export interface Kit {
   number: string;
 }
 
-export const KITS: Record<string, Kit> = {
-  // Red and black stripes.
-  home: { shirt: '#b8322e', stripes: '#1e1e22', shorts: '#1e1e22', socks: '#1e1e22', trim: '#b8322e', number: '#f0ece0' },
-  // Black and white stripes.
-  away: { shirt: '#e6e4dc', stripes: '#1e1e22', shorts: '#1e1e22', socks: '#1e1e22', trim: '#e6e4dc', number: '#d8a83a' },
-  homeKeeper: { shirt: '#4f9a5c', shorts: '#2f6a3c', socks: '#4f9a5c', trim: '#1e1e22', number: '#f0ece0' },
-  awayKeeper: { shirt: '#d8b23a', shorts: '#d8b23a', socks: '#d8b23a', trim: '#1e1e22', number: '#1e1e22' },
+/** Each club's colours: what the outfield players wear, and the goalkeeper. */
+export const KITS: Record<ClubId, { outfield: Kit; keeper: Kit }> = {
+  bournemouth: {
+    // Red and black stripes.
+    outfield: { shirt: '#b8322e', stripes: '#1e1e22', shorts: '#1e1e22', socks: '#1e1e22', trim: '#b8322e', number: '#f0ece0' },
+    keeper: { shirt: '#4f9a5c', shorts: '#2f6a3c', socks: '#4f9a5c', trim: '#1e1e22', number: '#f0ece0' },
+  },
+  newcastle: {
+    // Black and white stripes.
+    outfield: { shirt: '#e6e4dc', stripes: '#1e1e22', shorts: '#1e1e22', socks: '#1e1e22', trim: '#e6e4dc', number: '#d8a83a' },
+    keeper: { shirt: '#d8b23a', shorts: '#d8b23a', socks: '#d8b23a', trim: '#1e1e22', number: '#1e1e22' },
+  },
 };
 
 /**

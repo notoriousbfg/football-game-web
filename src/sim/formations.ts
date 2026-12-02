@@ -9,6 +9,10 @@
  * `role` decides how the player joins in when the team attacks (see
  * attack.ts). Who fills each slot, and their shirt number, comes from
  * data/squads.json: its players are listed in the same order as the slots.
+ *
+ * Every formation lists its slots in a similar order (defence left to right,
+ * then midfield, then attack), because changing formation mid-match moves
+ * each player to the slot with the same number (see lineup.ts).
  */
 export type SlotRole = 'fullBack' | 'centreBack' | 'midfielder' | 'winger' | 'striker';
 
@@ -51,10 +55,10 @@ export const FORMATIONS = {
     { name: 'CB', role: 'centreBack', depth: 0, side: 0.26 },
     { name: 'CB', role: 'centreBack', depth: 0, side: -0.26 },
     { name: 'RB', role: 'fullBack', depth: 0.06, side: -0.78 },
-    { name: 'LM', role: 'winger', depth: 0.55, side: 0.78 },
     { name: 'CM', role: 'midfielder', depth: 0.48, side: 0.24 },
     { name: 'CM', role: 'midfielder', depth: 0.48, side: -0.24 },
     { name: 'RM', role: 'winger', depth: 0.55, side: -0.78 },
+    { name: 'LM', role: 'winger', depth: 0.55, side: 0.78 },
     { name: 'ST', role: 'striker', depth: 1, side: 0.22 },
     { name: 'ST', role: 'striker', depth: 1, side: -0.22 },
   ],

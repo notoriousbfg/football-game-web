@@ -57,16 +57,33 @@ export function updateMatch(world: World, ballXBefore: number, dt: number): void
   const carriedByKeeper = ball.owner?.role === 'keeper';
 
   if (crossedLine && insideFrame && !carriedByKeeper) {
+    const team: TeamId = ball.pos.x > 0 ? 'home' : 'away';
+    recordGoal(world, team);
     ball.owner = null;
-    const scorer = ball.pos.x > 0 ? 'home' : 'away';
-    world.score[scorer] += 1;
-    world.kickOffTeam = scorer === 'home' ? 'away' : 'home';
+    world.score[team] += 1;
+    world.kickOffTeam = otherTeam(team);
     world.phase = 'goal';
     world.phaseTimer = MATCH.goalCelebrationTime;
     world.message = 'GOAL!';
   } else {
     checkForStoppage(world);
   }
+}
+
+/**
+ * Adds a goal to the list of scorers. It goes to the last player who had the
+ * ball or struck it. If that was a defender, or nobody, it is an own goal by
+ * whoever touched it last.
+ */
+function recordGoal(world: World, team: TeamId): void {
+  const { ball } = world;
+  const striker = ball.owner ?? ball.lastStriker;
+  const ownGoal = striker?.team !== team;
+  const credited = ownGoal ? (ball.lastKicker ?? striker) : striker;
+
+  // Each half stands for 45 minutes of a real match.
+  const minute = Math.ceil((world.half - 1 + world.clock / MATCH.halfLength) * 45);
+  world.goals.push({ team, scorer: credited?.name ?? '', minute: Math.max(1, minute), ownGoal });
 }
 
 /** After a goal the net catches the ball rather than letting it fly through. */

@@ -1,6 +1,7 @@
 import { PLAYER, VIEW } from '../config';
 import { chargePower } from '../sim/actions';
 import { isOnTheFloor, jumpLiftOf, STANDING_SPEED } from '../sim/player';
+import type { SquadPlayer } from '../sim/attributes';
 import type { Player, World } from '../sim/types';
 import { Camera } from './camera';
 import { drawGoalHalf, GOAL_FAR_DEPTH, GOAL_NEAR_DEPTH } from './goal';
@@ -59,7 +60,8 @@ export class Renderer {
   private readonly ballShadow = createShadowSprite(7, 4);
   private readonly marker = createRingSprite(30, 13, COLOURS.marker);
   private readonly passTarget = createRingSprite(32, 14, COLOURS.passTarget);
-  private readonly playerSprites = new Map<Player, PlayerSprites>();
+  /** Each player's pictures, and whose look they were painted from. */
+  private readonly playerSprites = new Map<Player, { of: SquadPlayer; sprites: PlayerSprites }>();
   private readonly drawables: Drawable[] = [];
 
   constructor(
@@ -71,8 +73,6 @@ export class Renderer {
     this.ctx = ctx;
 
     for (const player of world.players) {
-      const kit = KITS[player.role === 'keeper' ? (`${player.team}Keeper` as const) : player.team];
-      this.playerSprites.set(player, createPlayerSprites(kit, player.look, player.number));
       this.drawables.push({
         depth: 0,
         updateDepth() {
@@ -173,8 +173,20 @@ export class Renderer {
     this.drawSprite(sprite, x, y, 0, sprite.width / 2, sprite.height / 2);
   }
 
+  /** A player's pictures, painted the first time they are needed and again after a substitution. */
+  private spritesFor(player: Player): PlayerSprites {
+    let entry = this.playerSprites.get(player);
+    if (entry?.of !== player.profile) {
+      const kits = KITS[this.world.teams[player.team].club];
+      const kit = player.role === 'keeper' ? kits.keeper : kits.outfield;
+      entry = { of: player.profile, sprites: createPlayerSprites(kit, player.look, player.number) };
+      this.playerSprites.set(player, entry);
+    }
+    return entry.sprites;
+  }
+
   private drawPlayer(player: Player): void {
-    const sprites = this.playerSprites.get(player)!;
+    const sprites = this.spritesFor(player);
     const sprite = sprites[facingOnScreen(player.facing)][animationFrame(player)];
     const lift = jumpLiftOf(player);
     this.drawSprite(sprite, player.pos.x, player.pos.y, lift, PLAYER_SPRITE.anchorX, PLAYER_SPRITE.anchorY);

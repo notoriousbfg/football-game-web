@@ -1,4 +1,4 @@
-import { FITNESS, HALF_LENGTH, KEEPER, PLAYER, SKILLS, SPRINT, TACKLE, TEAMS } from '../config';
+import { FITNESS, HALF_LENGTH, KEEPER, MATCH, PLAYER, SIDES, SKILLS, SPRINT, TACKLE } from '../config';
 import type { Intent } from '../core/input';
 import { handleActions } from './actions';
 import { driveOutfielder, planTeam } from './ai';
@@ -13,8 +13,9 @@ import {
   sprintDurationOf,
   sprintSpeedOf,
   sprintRecoveryOf,
+  CLUB_IDS,
   squadOf,
-  squadPlayer,
+  type ClubId,
 } from './attributes';
 import { FORMATIONS, type Slot } from './formations';
 import { updateHeader } from './header';
@@ -35,13 +36,21 @@ import { TEAM_IDS, type Player, type TeamId, type TeamState, type World } from '
 
 const STANDING_STILL = { x: 0, y: 0 };
 
-export function createWorld(): World {
+/**
+ * Sets up a match. The club you choose plays as the home side, which is the
+ * one the keyboard drives; the other club is the opposition.
+ */
+export function createWorld(userClub: ClubId = CLUB_IDS[0]): World {
   const players: Player[] = [];
+  const opposition = CLUB_IDS.find((club) => club !== userClub)!;
+  const clubs: Record<TeamId, ClubId> = { home: userClub, away: opposition };
 
   const addPlayer = (team: TeamId, slot: Slot | null, place: number) => {
-    const { number: shirtNumber, name, look, attributes, star } = squadPlayer(team, place);
+    const profile = squadOf(clubs[team]).players[place];
+    const { number: shirtNumber, name, look, attributes, star } = profile;
     players.push({
       id: players.length,
+      profile,
       number: shirtNumber,
       name,
       look,
@@ -73,18 +82,23 @@ export function createWorld(): World {
   };
 
   const createTeam = (team: TeamId): TeamState => {
-    const setup = TEAMS[team];
-    const formation = FORMATIONS[setup.formation];
+    const squad = squadOf(clubs[team]);
+    const formation = FORMATIONS[squad.formation];
     // The squad lists the goalkeeper first, then a player for each formation slot in order.
     addPlayer(team, null, 0);
     formation.forEach((slot, index) => addPlayer(team, slot, index + 1));
-    const { name, short } = squadOf(team);
+    const { name, short, bench } = squad;
     return {
+      club: clubs[team],
       name,
       short,
+      formationName: squad.formation,
+      bench: [...bench],
+      subbedOff: [],
+      subsLeft: MATCH.substitutions,
       formation,
-      style: STYLES[setup.style],
-      skill: SKILLS[setup.skill],
+      style: STYLES[squad.style],
+      skill: SKILLS[SIDES[team].skill],
       hasBall: false,
       sinceLostBall: Infinity,
       tackleCooldown: 0,
@@ -106,6 +120,7 @@ export function createWorld(): World {
       ownedFor: 0,
       heldStillFor: 0,
       lastKicker: null,
+      lastStriker: null,
       pickupLock: 0,
       looseFor: 0,
       justKicked: false,
@@ -122,6 +137,7 @@ export function createWorld(): World {
     restart: null,
     message: '',
     score: { home: 0, away: 0 },
+    goals: [],
     phase: 'play',
     half: 1,
     clock: 0,

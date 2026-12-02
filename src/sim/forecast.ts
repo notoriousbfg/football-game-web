@@ -26,6 +26,7 @@ const copy: Ball = {
   ownedFor: 0,
   heldStillFor: 0,
   lastKicker: null,
+  lastStriker: null,
   pickupLock: 0,
   looseFor: 0,
   justKicked: false,

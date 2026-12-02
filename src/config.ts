@@ -561,10 +561,14 @@ export const SKILLS = {
   },
 } as const;
 
-/** The line-ups. Formations are in sim/formations.ts and styles in sim/tactics.ts. */
-export const TEAMS = {
-  home: { formation: '4213', style: 'counterpress', skill: 'good' },
-  away: { formation: '433', style: 'modernBlock', skill: 'decent' },
+/**
+ * How sharp each side's computer-controlled players are. You always play as
+ * the home side (attacking to the right), whichever club you pick; each
+ * club's formation and style are in data/squads.json.
+ */
+export const SIDES = {
+  home: { skill: 'good' },
+  away: { skill: 'decent' },
 } as const;
 
 export const CONTROL = {
@@ -582,9 +586,11 @@ export const CONTROL = {
 } as const;
 
 export const MATCH = {
+  /** Substitutions each team may make in a match. */
+  substitutions: 5,
   goalCelebrationTime: 2.2,
   /** Seconds in each half. The clock never stops, and there is no added time. */
-  halfLength: 120,
+  halfLength: 180,
   /** Seconds the half-time message is shown before the second half kicks off. */
   halfTimePause: 4,
 } as const;
@@ -595,9 +601,9 @@ export const MATCH = {
  */
 export const FITNESS = {
   /** Share of fitness a typical player loses per minute of play, */
-  drainPerMinute: 0.06,
+  drainPerMinute: 0.04,
   /** plus this much for every second spent sprinting. */
-  drainPerSprintSecond: 0.012,
+  drainPerSprintSecond: 0.008,
   /** Share of fitness everyone gets back at half-time. */
   halfTimeRecovery: 0.08,
   /** Top speed at 0% fitness, as a share of the player's speed when fresh. */

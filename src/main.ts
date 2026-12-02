@@ -2,7 +2,10 @@ import { SIMULATION_RATE } from './config';
 import { Keyboard } from './core/input';
 import { startLoop } from './core/loop';
 import { Hud } from './render/hud';
+import { LineupScreen } from './render/lineupScreen';
 import { Renderer } from './render/renderer';
+import { chooseClub } from './render/teamSelect';
+import type { ClubId } from './sim/attributes';
 import { createWorld, stepWorld } from './sim/world';
 
 /**
@@ -14,38 +17,48 @@ import { createWorld, stepWorld } from './sim/world';
  * renderer never changes the simulation.
  */
 
-const canvas = document.getElementById('game') as HTMLCanvasElement;
+/** Starts a match as the chosen club. */
+function startMatch(club: ClubId): void {
+  const canvas = document.getElementById('game') as HTMLCanvasElement;
 
-const world = createWorld();
-const keyboard = new Keyboard(window);
-const renderer = new Renderer(canvas, world);
-const hud = new Hud();
+  const world = createWorld(club);
+  const keyboard = new Keyboard(window);
+  const renderer = new Renderer(canvas, world);
+  const hud = new Hud();
+  const lineup = new LineupScreen(world);
 
-let paused = false;
+  let paused = false;
 
-startLoop(
-  1 / SIMULATION_RATE,
-  (dt) => {
-    // Keep reading the keyboard while paused so stale key presses don't fire on resume.
-    const intent = keyboard.sample();
-    if (!paused) stepWorld(world, intent, dt);
-  },
-  (frameTime) => {
-    renderer.render(paused ? 0 : frameTime);
-    hud.update(world, paused);
-  },
-);
+  startLoop(
+    1 / SIMULATION_RATE,
+    (dt) => {
+      // Keep reading the keyboard while paused so stale key presses don't fire on resume.
+      const intent = keyboard.sample();
+      // The match also stands still while the line-up screen is open.
+      if (!paused && !lineup.isOpen) stepWorld(world, intent, dt);
+    },
+    (frameTime) => {
+      renderer.render(paused || lineup.isOpen ? 0 : frameTime);
+      hud.update(world, paused);
+    },
+  );
 
-window.addEventListener('keydown', (event) => {
-  if (event.repeat) return;
-  if (event.code === 'KeyP') paused = !paused;
+  window.addEventListener('keydown', (event) => {
+    if (event.repeat) return;
+    if (event.code === 'KeyP') paused = !paused;
+    if (event.code === 'KeyL' || (event.code === 'Escape' && lineup.isOpen)) lineup.toggle();
 
-  // At full time, Enter starts again from scratch.
-  if (event.code === 'Enter' && world.phase === 'fullTime') location.reload();
+    // At full time, Enter starts again from scratch.
+    if (event.code === 'Enter' && world.phase === 'fullTime') location.reload();
 
-  // Browsers only allow fullscreen in response to a key press or click.
-  if (event.code === 'KeyF') {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void document.documentElement.requestFullscreen();
-  }
-});
+    // Browsers only allow fullscreen in response to a key press or click.
+    if (event.code === 'KeyF') {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void document.documentElement.requestFullscreen();
+    }
+  });
+}
+
+// Nothing runs until a club has been picked. Reloading the page (Enter at
+// full time) comes back here.
+void chooseClub().then(startMatch);

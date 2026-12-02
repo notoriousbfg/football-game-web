@@ -1,7 +1,9 @@
 import { ATTRIBUTE_EFFECTS, BALL, FATIGUE, FITNESS, PLAYER, SPRINT } from '../config';
 import { lerp } from '../core/math';
 import squads from '../data/squads.json';
-import type { Player, TeamId } from './types';
+import type { FormationName } from './formations';
+import type { StyleName } from './tactics';
+import type { Player } from './types';
 
 /**
  * What makes one player different from another. Each attribute is scored
@@ -79,28 +81,32 @@ export interface SquadPlayer {
 }
 
 /**
- * One team in data/squads.json. `players` is the starting eleven: the
- * goalkeeper first, then one player for each slot of the team's formation,
- * in the order the slots are listed in formations.ts.
+ * One club in data/squads.json. `players` is the starting eleven: the
+ * goalkeeper first, then one player for each slot of `formation`, in the
+ * order the slots are listed in formations.ts.
  */
 export interface Squad {
   name: string;
   /** Three-letter name for the scoreboard. */
   short: string;
+  /** The formation they start in: a name from formations.ts. */
+  formation: FormationName;
+  /** How they play: a name from tactics.ts. */
+  style: StyleName;
   players: SquadPlayer[];
+  /** The substitutes. */
+  bench: SquadPlayer[];
 }
 
-const SQUADS: Record<TeamId, Squad> = squads;
+export type ClubId = keyof typeof squads;
 
-export function squadOf(team: TeamId): Squad {
-  return SQUADS[team];
-}
+/** JSON can't promise that a formation or style name is a real one, so the type is stated here. */
+const SQUADS = squads as Record<ClubId, Squad>;
 
-/** The squad member at a place in the starting eleven (0 = goalkeeper). */
-export function squadPlayer(team: TeamId, place: number): SquadPlayer {
-  const found = SQUADS[team].players[place];
-  if (!found) throw new Error(`The ${team} squad has no player number ${place + 1} in its list`);
-  return found;
+export const CLUB_IDS = Object.keys(SQUADS) as ClubId[];
+
+export function squadOf(club: ClubId): Squad {
+  return SQUADS[club];
 }
 
 /** The whole-number average of a list of scores. */

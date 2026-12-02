@@ -53,10 +53,21 @@ interceptions, dribbling and vision. Passing is itself made of accuracy, power,
 long and crossing; shooting of accuracy, power and curve. Their rating is the average. A team's
 stand-out players have `"star": true` and a star above their head.
 
-The teams are AFC Bournemouth (you) and Newcastle United. Each team's
+The teams are AFC Bournemouth and Newcastle United. Each team's
 `players` list is its starting eleven: the goalkeeper first, then one player
 per formation slot, in the order the slots appear in `src/sim/formations.ts`.
 To change a line-up, edit the list; the ratings are this game's own guesses.
+
+## Line-up and substitutions
+
+`L` (or the LINE-UP button) pauses the match and opens the line-up screen:
+your team in its formation, the substitutes with their attributes, and
+buttons to change formation. Click a player and then another to swap them.
+Two players on the pitch trade places; a player on the pitch and a
+substitute is a substitution, and the new player comes on at 100% fitness.
+You get five substitutions, and a player who has gone off can't come back.
+The substitutes are the `bench` list in `src/data/squads.json`; the rules are
+in `src/sim/lineup.ts` and the screen in `src/render/lineupScreen.ts`.
 
 The mouse pointer hides after a few seconds without moving, and always in
 fullscreen. `H` opens the controls list without it.
@@ -64,7 +75,7 @@ fullscreen. `H` opens the controls list without it.
 Each player also has a `look` (skin, hair colour, hair style, boot colour).
 The options are listed in `src/render/palette.ts`.
 
-A match is two two-minute halves. The clock starts with the first kick of
+A match is two three-minute halves. The clock starts with the first kick of
 each half and then runs without stopping. Players start at
 100% fitness and tire as it goes on, which slows them down; a player who is
 out of breath or worn out also shoots less accurately and with less power.
@@ -84,15 +95,12 @@ nobody is standing at, the ball goes exactly where you aimed.
 
 ## Teams and tactics
 
-`TEAMS` in `src/config.ts` sets each side's formation, tactical style and
-skill level:
-
-```ts
-export const TEAMS = {
-  home: { formation: '4213', style: 'counterpress', skill: 'good' },
-  away: { formation: '433', style: 'modernBlock', skill: 'decent' },
-};
-```
+The game opens on a choose-your-team screen. Whichever club you pick plays
+as the home side (attacking to the right) and the other is the opposition.
+Each club's starting `formation` and tactical `style` are set alongside its
+players in `src/data/squads.json`; its colours are in `KITS` in
+`src/render/palette.ts`. `SIDES` in `src/config.ts` sets how sharp each side's
+computer-controlled players are.
 
 - **Formations** (`src/sim/formations.ts`) are ten outfield slots each.
 - **Styles** (`src/sim/tactics.ts`) are `totalFootball`, `counterpress` and

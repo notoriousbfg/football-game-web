@@ -45,7 +45,7 @@ export function drawMinimap(ctx: Context, world: World): void {
       ctx.fillStyle = COLOURS.marker;
       ctx.fillRect(x - 3, y - 3, 7, 7);
     }
-    ctx.fillStyle = KITS[player.team].shirt;
+    ctx.fillStyle = KITS[world.teams[player.team].club].outfield.shirt;
     ctx.fillRect(x - 2, y - 2, 4, 4);
   }
 
