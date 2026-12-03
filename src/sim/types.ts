@@ -1,5 +1,5 @@
 import type { Appearance, Attributes, ClubId, SquadPlayer } from './attributes';
-import { HALF_LENGTH, KEEPER, PITCH, type SKILLS } from '../config';
+import { HALF_LENGTH, PITCH, type SKILLS } from '../config';
 import type { FormationName, Slot } from './formations';
 import type { Recorder } from './replay';
 import type { Style } from './tactics';
@@ -8,7 +8,7 @@ import type { Vec2, Vec3 } from '../core/math';
 export type TeamId = 'home' | 'away';
 export const TEAM_IDS: readonly TeamId[] = ['home', 'away'];
 export type Role = 'outfield' | 'keeper';
-export type KickKind = 'pass' | 'lob' | 'shoot';
+export type KickKind = 'pass' | 'lob' | 'shoot' | 'through';
 export type RestartKind = 'kickOff' | 'throwIn' | 'goalKick' | 'corner' | 'freeKick';
 
 /** What a computer-controlled outfield player is currently trying to do (see ai.ts). */
@@ -95,6 +95,8 @@ export interface Ball {
   spin: number;
   /** Seconds during which `lastKicker` cannot gather the ball again. */
   pickupLock: number;
+  /** The player a through-ball was played for, until somebody has the ball again (see through.ts). */
+  runOnto: Player | null;
   /** Seconds since the ball was last in anybody's possession. */
   looseFor: number;
   /** True while the ball is a shot on its way, so team-mates leave it alone. */
@@ -188,6 +190,8 @@ export interface World {
   ball: Ball;
   /** The player the keyboard is driving. */
   controlled: Player;
+  /** The opponent on the ball the last time the game chose your player for you (see autoSwitch in actions.ts). */
+  autoSwitchedFor: Player | null;
   charge: Charge;
   /** The team-mate a pass would lock on to right now, if any. */
   passTarget: Player | null;
@@ -243,13 +247,11 @@ export function inOwnPenaltyArea(team: TeamId, x: number, y: number): boolean {
   );
 }
 
-/** Has the keeper had the ball long enough, in the right place, to have it in their hands? */
+/**
+ * Does a keeper have the ball in their hands, where nobody can tackle it?
+ * In their own box they always do, from the moment they get it.
+ */
 export function isHoldingInHands(ball: Ball): boolean {
   const keeper = ball.owner;
-  return (
-    keeper !== null &&
-    keeper.role === 'keeper' &&
-    ball.ownedFor >= KEEPER.pickUpDelay &&
-    inOwnPenaltyArea(keeper.team, keeper.pos.x, keeper.pos.y)
-  );
+  return keeper !== null && keeper.role === 'keeper' && inOwnPenaltyArea(keeper.team, keeper.pos.x, keeper.pos.y);
 }

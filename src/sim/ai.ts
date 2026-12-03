@@ -1,5 +1,5 @@
-import { AI, HALF_LENGTH, KICK, MARKING, PITCH, PLAYER, RESTART, TACKLE } from '../config';
-import { clamp, lerp } from '../core/math';
+import { AI, HALF_LENGTH, KICK, MARKING, PITCH, PLAYER, RESTART, TACKLE, THROUGH } from '../config';
+import { clamp, lerp, type Vec2 } from '../core/math';
 import { planAttack } from './attack';
 import { dribbleSpeedOf, runSpeedOf, sprintSpeedOf } from './attributes';
 import { timeToReachBall } from './forecast';
@@ -16,6 +16,7 @@ import {
 import { limitAim } from './restarts';
 import { pressersWanted, shapePosition } from './tactics';
 import { startSlideTackle, startStandingTackle } from './tackle';
+import { playThroughBall, throughSpot } from './through';
 import {
   attackDirection,
   inOwnPenaltyArea,
@@ -77,6 +78,16 @@ export function planTeam(world: World, team: TeamId): void {
   if (!ball.owner) {
     // Don't get in the way of a team-mate's shot.
     if (ball.isShot && ball.lastKicker?.team === team) return;
+
+    // A through-ball is for the player it was played to: they sprint to the
+    // first place they can meet it.
+    const runner = ball.runOnto;
+    if (runner && runner.team === team && runner !== world.controlled) {
+      runner.job = 'chase';
+      runner.sprintRun = !runner.exhausted;
+      timeToReachBall(ball, runner, sprintSpeedOf(runner, false), state.skill.anticipates, runner.goTo);
+      return;
+    }
 
     // Loose ball: whoever can get there first goes for it. The player on the
     // keyboard is left out, so a team-mate always backs the user up.
@@ -174,6 +185,8 @@ function trackBack(world: World, team: TeamId): void {
 
   for (const player of world.players) {
     if (player.team !== team || !player.slot || player.slot.role === 'striker') continue;
+    // A marker is already going flat out with their attacker.
+    if (player.job === 'mark') continue;
 
     const beatenBy = (player.pos.x - world.ball.pos.x) * direction;
     if (beatenBy < AI.recoverWhenBeatenBy) continue;
@@ -192,6 +205,9 @@ function trackBack(world: World, team: TeamId): void {
  * pace, staying between them and the goal. How wide they look and how
  * tightly they stick comes from the team's Skill. This is what makes a decoy run
  * work: the defender who follows it leaves a gap behind.
+ *
+ * An attacker close to goal or running in behind is picked up by whoever is
+ * nearest, midfielders and wingers included, who then tracks back with them.
  */
 /** The attackers worth marking, and the players who already have one to mark. */
 const threats: Player[] = [];
@@ -211,19 +227,29 @@ function markRunners(world: World, team: TeamId): void {
   marking.clear();
 
   for (const attacker of threats) {
-    // Midfielders leave attackers alone until they are near enough to goal to be a threat.
+    // Midfielders leave attackers alone until they are near enough to goal to
+    // be a threat. One who is nearer still, or running in behind, is dangerous:
+    // wingers come back for them too, and everyone looks further.
     const midfieldersHelp = fromOwnGoal(attacker) <= MARKING.midfieldersMarkWithin;
+    const dangerous = fromOwnGoal(attacker) <= MARKING.dangerWithin || isRunningForward(world, attacker);
 
-    // Whoever's place in the team's shape is nearest to this attacker picks them up.
+    // Whoever's place in the team's shape is nearest to this attacker picks
+    // them up. Your own player is left out: someone else covers while you roam.
     let marker: Player | null = null;
-    let nearest: number = skill.markRadius;
+    let nearest: number = dangerous ? skill.markRadius * MARKING.dangerReach : skill.markRadius;
     for (const defender of world.players) {
-      if (defender.team !== team || marking.has(defender)) continue;
+      if (defender.team !== team || marking.has(defender) || defender === world.controlled) continue;
       const role = defender.slot?.role;
       const atTheBack = role === 'centreBack' || role === 'fullBack';
-      if (!atTheBack && !(midfieldersHelp && role === 'midfielder')) continue;
+      const helping = role === 'midfielder' ? midfieldersHelp || dangerous : role === 'winger' && dangerous;
+      if (!atTheBack && !helping) continue;
 
-      const distance = Math.hypot(attacker.pos.x - defender.goTo.x, attacker.pos.y - defender.goTo.y);
+      // Measured from their place in the shape, or for a dangerous attacker
+      // from wherever they are now, if that is nearer.
+      let distance = Math.hypot(attacker.pos.x - defender.goTo.x, attacker.pos.y - defender.goTo.y);
+      if (dangerous) {
+        distance = Math.min(distance, Math.hypot(attacker.pos.x - defender.pos.x, attacker.pos.y - defender.pos.y));
+      }
       if (distance < nearest) {
         marker = defender;
         nearest = distance;
@@ -234,8 +260,9 @@ function markRunners(world: World, team: TeamId): void {
     marker.job = 'mark';
 
     // Where the attacker is about to be, then a step from there towards the middle of the goal.
-    const attackerX = attacker.pos.x + attacker.vel.x * MARKING.lookAhead;
-    const attackerY = attacker.pos.y + attacker.vel.y * MARKING.lookAhead;
+    anticipate(world, attacker, scratch);
+    const attackerX = scratch.x;
+    const attackerY = scratch.y;
     const toGoal = Math.hypot(ownGoalX - attackerX, attackerY) || 1;
     const markX = attackerX + ((ownGoalX - attackerX) / toGoal) * MARKING.goalSide;
     const markY = attackerY - (attackerY / toGoal) * MARKING.goalSide;
@@ -247,6 +274,31 @@ function markRunners(world: World, team: TeamId): void {
     const farEnough = marker.sprinting ? adrift > 1 : adrift >= MARKING.sprintWhenAdrift;
     marker.sprintRun = farEnough && !marker.exhausted && marker !== world.controlled;
   }
+}
+
+/** Is this attacker on one of the runs that goes in behind (see attack.ts)? */
+function isRunningForward(world: World, attacker: Player): boolean {
+  if (attacker.job !== 'run' || attacker === world.controlled) return false;
+  return attacker.move === 'overlap' || attacker.move === 'decoy' || attacker.move === 'cross';
+}
+
+/**
+ * Where an attacker will be in MARKING.lookAhead seconds. One making a run is
+ * read as going flat out to where the run ends; anyone else as carrying on
+ * the way they are moving.
+ */
+function anticipate(world: World, attacker: Player, out: Vec2): void {
+  if (attacker.job === 'run' && attacker !== world.controlled) {
+    const runX = attacker.goTo.x - attacker.pos.x;
+    const runY = attacker.goTo.y - attacker.pos.y;
+    const left = Math.hypot(runX, runY) || 1;
+    const covered = Math.min(left, sprintSpeedOf(attacker, false) * MARKING.lookAhead);
+    out.x = attacker.pos.x + (runX / left) * covered;
+    out.y = attacker.pos.y + (runY / left) * covered;
+    return;
+  }
+  out.x = attacker.pos.x + attacker.vel.x * MARKING.lookAhead;
+  out.y = attacker.pos.y + attacker.vel.y * MARKING.lookAhead;
 }
 
 export function driveOutfielder(world: World, player: Player, dt: number): void {
@@ -350,18 +402,16 @@ function playTheBall(world: World, player: Player, skill: Skill, dt: number): vo
   const goalX = direction * HALF_LENGTH;
   const settled = ball.ownedFor >= skill.decisionTime;
 
-  if (settled && wantsToShoot(world, player, Math.hypot(goalX - ball.pos.x, ball.pos.y), dt)) {
-    const power = lerp(0.45, 0.8, Math.random());
-    // Pick a side of the goal. How close the shot gets is down to the dice.
-    const targetY = (Math.random() < 0.5 ? -1 : 1) * KICK.shotCornerOffset;
-    shotAtGoal(
-      ball,
-      player,
-      goalX,
-      targetY,
-      power,
-    );
+  const fromGoal = Math.hypot(goalX - ball.pos.x, ball.pos.y);
+
+  if (settled && wantsToShoot(world, player, fromGoal, dt)) {
+    takeShot(world, player, goalX);
     return;
+  }
+
+  // A team-mate running in behind: slip it through for them, if they see it.
+  if (settled && Math.random() < (THROUGH.spotsPerSecond * player.attributes.vision * dt) / 100) {
+    if (throughToRunner(world, player)) return;
   }
 
   if (settled && isUnderPressure(world, player)) {
@@ -369,8 +419,13 @@ function playTheBall(world: World, player: Player, skill: Skill, dt: number): vo
     // that go long rather than be caught with it.
     if (passToTeamMate(world, player, AI.forwardPassGain)) return;
     if (passToTeamMate(world, player, -AI.maxBackPass)) return;
-    clearUpField(world, player);
-    return;
+    // Near their goal a long ball would only go out for a goal kick, so
+    // there they keep hold of it and try to get a shot away.
+    const nearTheirGoal = (goalX - ball.pos.x) * direction <= AI.noClearanceWithin;
+    if (!nearTheirGoal) {
+      clearUpField(world, player);
+      return;
+    }
   }
   if (settled && ball.ownedFor >= skill.holdTime) {
     // Time on the ball: only a forward pass is worth giving it up for.
@@ -383,6 +438,13 @@ function playTheBall(world: World, player: Player, skill: Skill, dt: number): vo
   scratch.y = player.pos.y * 0.5;
   runTowards(player, scratch, dribbleSpeedOf(player), dt);
   faceVelocity(player, dt);
+}
+
+/** A shot at one side of the goal or the other. How close it gets is down to the dice. */
+function takeShot(world: World, player: Player, goalX: number): void {
+  const power = lerp(0.45, 0.8, Math.random());
+  const targetY = (Math.random() < 0.5 ? -1 : 1) * KICK.shotCornerOffset;
+  shotAtGoal(world.ball, player, goalX, targetY, power);
 }
 
 /**
@@ -525,6 +587,27 @@ function passToTeamMate(world: World, player: Player, minGain: number): boolean 
   const speed = passSpeedToReach(Math.hypot(offsetX, offsetY)) * AI.passFirmness;
   groundKick(ball, player, angle, speed);
   return true;
+}
+
+/**
+ * Chips a through-ball for a team-mate who is running in behind, if one is
+ * in range. It goes over anyone standing in the way.
+ */
+function throughToRunner(world: World, player: Player): boolean {
+  for (const mate of world.players) {
+    if (mate.team !== player.team || mate === player || !isRunningForward(world, mate)) continue;
+
+    const runLeft = Math.hypot(mate.goTo.x - mate.pos.x, mate.goTo.y - mate.pos.y);
+    const ahead = Math.min(runLeft, THROUGH.computerAhead);
+    if (ahead < THROUGH.minAhead) continue;
+
+    throughSpot(mate, ahead, scratch);
+    const distance = Math.hypot(scratch.x - player.pos.x, scratch.y - player.pos.y);
+    if (distance < AI.minPassDistance || distance > THROUGH.maxRange) continue;
+    playThroughBall(world, player, mate, ahead);
+    return true;
+  }
+  return false;
 }
 
 /** A long ball towards the team-mate furthest up the pitch, or just up the pitch if there is nobody. */

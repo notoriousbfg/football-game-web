@@ -1,8 +1,9 @@
 import { interceptReachOf } from './attributes';
-import { AI, BALL, HALF_LENGTH, HALF_WIDTH, KEEPER, PITCH, PLAYER, RESTART } from '../config';
-import { damp } from '../core/math';
+import { AI, BALL, HALF_LENGTH, HALF_WIDTH, KEEPER, KICK, PITCH, PLAYER, RESTART } from '../config';
+import { clamp, damp, lerp } from '../core/math';
 import { isOnTheFloor, jumpLiftOf } from './player';
 import {
+  attackDirection,
   isHoldingInHands,
   isUserTeam,
   type Ball,
@@ -47,6 +48,7 @@ export function giveBall(world: World, player: Player): void {
   ball.fromRestart = null;
   ball.isShot = false;
   ball.spin = 0;
+  ball.runOnto = null;
   if (isUserTeam(player)) world.controlled = player;
 }
 
@@ -57,6 +59,7 @@ export function kickBall(ball: Ball, kicker: Player, vx: number, vy: number, vz:
   ball.lastStriker = kicker;
   ball.pickupLock = BALL.pickupLockTime;
   ball.justKicked = true;
+  ball.runOnto = null;
   ball.isShot = false;
   ball.spin = 0;
   ball.vel.x = vx;
@@ -168,8 +171,9 @@ export function flyBall(ball: Ball, dt: number): void {
 }
 
 /**
- * A keeper takes the ball off an opponent's feet, catches a loose ball that
- * is slow enough, and parries one that is too hot to hold.
+ * A keeper takes the ball off an opponent's feet and catches a loose ball,
+ * straight into their hands. A hard shot is sometimes too hot to hold, and
+ * is parried out in front of goal instead.
  */
 function meetKeeper(world: World, keeper: Player): void {
   const { ball } = world;
@@ -178,11 +182,36 @@ function meetKeeper(world: World, keeper: Player): void {
   if (!isTouching(ball, keeper)) return;
 
   const closingSpeed = Math.hypot(ball.vel.x - keeper.vel.x, ball.vel.y - keeper.vel.y);
-  if (ball.owner || closingSpeed <= KEEPER.catchSpeed) {
-    giveBall(world, keeper);
-  } else {
-    bounceOffBody(ball, keeper);
-  }
+  if (ball.owner || holdsShot(keeper, closingSpeed)) giveBall(world, keeper);
+  else parry(ball, keeper);
+}
+
+/** Does the keeper hold on to a ball arriving this fast? See KEEPER.catchSpeed. */
+function holdsShot(keeper: Player, speed: number): boolean {
+  if (speed <= KEEPER.catchSpeed) return true;
+
+  const pace = clamp((speed - KEEPER.catchSpeed) / (KICK.maxShotSpeed - KEEPER.catchSpeed), 0, 1);
+  const stretching = keeper.action === 'dive';
+  const chance = lerp(1, KEEPER.holdAtFullPace, pace) * (stretching ? KEEPER.holdWhenDiving : 1);
+  return Math.random() < chance;
+}
+
+/** The keeper pushes the ball away from goal, out into the box, where either team can get to it. */
+function parry(ball: Ball, keeper: Player): void {
+  const outFromGoal = attackDirection(keeper.team);
+  const angle = (Math.random() * 2 - 1) * KEEPER.parrySpread;
+  ball.vel.x = outFromGoal * Math.cos(angle) * KEEPER.parrySpeed;
+  ball.vel.y = Math.sin(angle) * KEEPER.parrySpeed;
+  ball.vel.z = KEEPER.parryLift;
+
+  // A parry counts as the last touch, for corners and offside. The keeper
+  // can't gather it again straight away.
+  ball.lastKicker = keeper;
+  ball.pickupLock = BALL.pickupLockTime;
+  ball.justKicked = true;
+  ball.runOnto = null;
+  ball.isShot = false;
+  ball.spin = 0;
 }
 
 function isTouching(ball: Ball, body: Player): boolean {
@@ -198,7 +227,7 @@ function reachOf(body: Player): number {
   return stretched ? KEEPER.diveReach : KEEPER.reach;
 }
 
-/** The ball rebounds off a keeper who couldn't hold it, or an outfield player in the way of a shot. */
+/** The ball rebounds off an outfield player who is in the way of a shot. */
 function bounceOffBody(ball: Ball, body: Player): void {
   if (!isTouching(ball, body)) return;
 

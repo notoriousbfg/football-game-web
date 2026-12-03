@@ -1,4 +1,4 @@
-import { BALL, CONTROL, HALF_LENGTH, HALF_WIDTH, KICK, RESTART, TACKLE } from '../config';
+import { BALL, CONTROL, HALF_LENGTH, HALF_WIDTH, KICK, RESTART, TACKLE, THROUGH } from '../config';
 import type { Intent } from '../core/input';
 import { angleBetween, clamp, lerp, type Vec2 } from '../core/math';
 import {
@@ -11,9 +11,11 @@ import {
 } from './kicks';
 import { limitAim } from './restarts';
 import { startSlideTackle, startStandingTackle } from './tackle';
+import { playThroughBall } from './through';
 import {
   attackDirection,
   inOwnPenaltyArea,
+  isHoldingInHands,
   isUserTeam,
   otherTeam,
   type Ball,
@@ -24,8 +26,8 @@ import {
 } from './types';
 
 /**
- * Turns the buttons into actions. With the ball: pass, lob, shoot.
- * Without it: tackle, slide, switch player.
+ * Turns the buttons into actions. With the ball: pass, lob, shoot, and pass
+ * and lob together for a through-ball. Without it: tackle, slide, switch player.
  *
  * Kicks are charged: holding the button builds power, letting go (or
  * reaching full power) kicks. Kicks are also assisted: if a team-mate is
@@ -45,13 +47,19 @@ export function handleActions(world: World, intent: Intent, dt: number): void {
     world.passTarget = null;
     // The keeper is only yours while holding the ball. Once it has gone, control
     // passes to an outfield player and the computer minds the goal.
-    if (player.role === 'keeper') switchToBestPlaced(world);
-    if (intent.switchPlayer) switchPlayer(world);
-    else if (world.phase === 'play') handleTackleButtons(world, world.controlled, intent);
+    if (player.role === 'keeper') world.controlled = nearestToBall(world);
+    // Space gives you whoever is nearest the ball. The game also does it for you now and then.
+    if (intent.switchPlayer) {
+      world.controlled = nearestToBall(world);
+    } else {
+      autoSwitch(world);
+      if (world.phase === 'play') handleTackleButtons(world, world.controlled, intent);
+    }
     // The kick buttons double as tackle buttons, so don't let a held press turn into a kick.
     if (world.controlled.action !== 'none') charge.armed = false;
     return;
   }
+  world.autoSwitchedFor = null;
 
   // A throw is much weaker than a kick. Throws and corners can't be shots.
   const { restart } = world;
@@ -59,16 +67,23 @@ export function handleActions(world: World, intent: Intent, dt: number): void {
   const canShoot = !throwing && restart?.kind !== 'corner';
   const ready = !restart || restart.waited >= RESTART.minWait;
 
+  const bothPassButtons = intent.pass && intent.lob && !throwing;
   if (charge.kind) {
     charge.time += dt;
+    // Pass and lob never go down on exactly the same step: a pass or lob that
+    // is joined by the other button straight away becomes a through-ball.
+    const justStarted = charge.kind !== 'shoot' && charge.time <= THROUGH.chordWindow;
+    if (justStarted && bothPassButtons) charge.kind = 'through';
   } else if (charge.armed && ready) {
-    const pressed: KickKind | null = intent.pass
-      ? 'pass'
-      : intent.lob
-        ? 'lob'
-        : intent.shoot && canShoot
-          ? 'shoot'
-          : null;
+    const pressed: KickKind | null = bothPassButtons
+      ? 'through'
+      : intent.pass
+        ? 'pass'
+        : intent.lob
+          ? 'lob'
+          : intent.shoot && canShoot
+            ? 'shoot'
+            : null;
     if (pressed) {
       charge.kind = pressed;
       charge.time = 0;
@@ -84,13 +99,19 @@ export function handleActions(world: World, intent: Intent, dt: number): void {
   else if (charge.kind === 'lob') world.passTarget = findLobReceiver(world, player, aim, lobDistance(power));
   else world.passTarget = findReceiver(world, player, aim, null);
 
-  const released = charge.kind !== null && !intent[charge.kind];
+  const released = charge.kind !== null && !isHeld(intent, charge.kind);
   if (charge.kind && (released || charge.time >= KICK.fullChargeTime)) {
     if (charge.kind === 'pass') groundPass(world, player, aim, power);
     else if (charge.kind === 'lob') lobPass(world, player, aim, power);
+    else if (charge.kind === 'through') throughPass(world, player, aim, power);
     else shoot(world, player, aim, intent.move, power);
     charge.kind = null;
   }
+}
+
+/** Is the button for this kick still down? A through-ball goes as soon as either of its two is let go. */
+function isHeld(intent: Intent, kind: KickKind): boolean {
+  return kind === 'through' ? intent.pass && intent.lob : intent[kind];
 }
 
 /**
@@ -261,6 +282,19 @@ function groundPass(world: World, kicker: Player, aim: number, power: number): v
   groundKick(ball, kicker, angle, speed);
 }
 
+/**
+ * A through-ball for the team-mate you are aiming at: the longer the hold,
+ * the further ahead of them it goes. With nobody to aim at it is just a pass.
+ */
+function throughPass(world: World, kicker: Player, aim: number, power: number): void {
+  const receiver = findReceiver(world, kicker, aim, null);
+  if (!receiver) {
+    groundPass(world, kicker, aim, power);
+    return;
+  }
+  playThroughBall(world, kicker, receiver, lerp(THROUGH.minAhead, THROUGH.maxAhead, power));
+}
+
 function lobPass(world: World, kicker: Player, aim: number, power: number): void {
   const { ball } = world;
   let angle = aim;
@@ -348,39 +382,49 @@ function whereBallCanBeMet(ball: Ball): void {
 }
 
 /**
- * Your outfield players in order of how well placed they are to get to the
- * ball: closest first to where it is heading, or to where it will land.
- * When the other team has it, players they have already gone past count as
- * further away, so defenders who can still get in the way come first.
+ * Your outfield player who is nearest to where the ball can be met. After a
+ * through-ball that is the player it was played for, who is already running
+ * to where it will land.
  */
-function bestPlaced(world: World): Player[] {
+function nearestToBall(world: World): Player {
+  const { runOnto } = world.ball;
+  if (runOnto && isUserTeam(runOnto)) return runOnto;
+
   whereBallCanBeMet(world.ball);
-  const owner = world.ball.owner;
-  const opponentHasBall = owner !== null && !isUserTeam(owner);
+  let nearest = world.controlled;
+  let nearestDistance = Infinity;
+  for (const mate of world.players) {
+    if (!isUserTeam(mate) || mate.role === 'keeper') continue;
+    const distance = distanceToLanding(mate);
+    if (distance < nearestDistance) {
+      nearest = mate;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
 
-  const score = (mate: Player) => {
-    const distance = Math.hypot(mate.pos.x - landing.x, mate.pos.y - landing.y);
-    const beaten = (mate.pos.x - world.ball.pos.x) * attackDirection(mate.team) > 0;
-    return opponentHasBall && beaten ? distance + CONTROL.switchBeatenPenalty : distance;
-  };
-
-  return world.players
-    .filter((mate) => isUserTeam(mate) && mate.role !== 'keeper')
-    .sort((a, b) => score(a) - score(b));
+function distanceToLanding(player: Player): number {
+  return Math.hypot(player.pos.x - landing.x, player.pos.y - landing.y);
 }
 
 /**
- * Space steps through the few best-placed players, starting from the best.
- * If you already have one of them you get the next, and after the last it
- * goes back to the first. Only available while you don't have the ball.
+ * Each time an opponent gets the ball, hands you your nearest player if they
+ * are clearly nearer than the one you have. It happens once per opponent's
+ * touch, so you are never pulled off a player you have chosen since.
  */
-function switchPlayer(world: World): void {
-  const choices = bestPlaced(world).slice(0, CONTROL.switchChoices);
-  const place = choices.indexOf(world.controlled);
-  world.controlled = choices[(place + 1) % choices.length];
-}
+function autoSwitch(world: World): void {
+  const { owner } = world.ball;
+  if (!owner || isUserTeam(owner)) {
+    world.autoSwitchedFor = null;
+    return;
+  }
+  if (world.autoSwitchedFor === owner || isHoldingInHands(world.ball)) return;
+  world.autoSwitchedFor = owner;
 
-/** Hands control to the best-placed outfield player: used when the keeper has let go of the ball. */
-function switchToBestPlaced(world: World): void {
-  world.controlled = bestPlaced(world)[0];
+  // Don't take a player away in the middle of a tackle.
+  if (world.controlled.action !== 'none') return;
+  const nearest = nearestToBall(world);
+  const gain = distanceToLanding(world.controlled) - distanceToLanding(nearest);
+  if (gain > CONTROL.autoSwitchMargin) world.controlled = nearest;
 }

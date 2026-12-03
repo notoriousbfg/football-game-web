@@ -139,8 +139,20 @@ export const KEEPER = {
   /** Keepers reach a wider, taller area than outfield players. */
   reach: 0.7,
   reachHeight: 2.4,
-  /** Balls arriving faster than this are parried instead of caught. */
+  /**
+   * Holding a shot. Anything up to `catchSpeed` is always caught. Faster
+   * than that it can spill: the chance of holding it falls to
+   * `holdAtFullPace` for the hardest shot there is, and a keeper at full
+   * stretch in a dive only holds `holdWhenDiving` of what they otherwise would.
+   */
   catchSpeed: 20,
+  holdAtFullPace: 0.6,
+  holdWhenDiving: 0.7,
+  /** A shot they can't hold is pushed out in front of goal at this speed, up to `parrySpread` either side of straight out, */
+  parrySpeed: 9,
+  parrySpread: degrees(55),
+  /** and pops up off their gloves at this speed. */
+  parryLift: 3,
   /** A keeper dives if a shot is this many seconds away and too wide to reach on foot. */
   diveTime: 0.5,
   /** Sideways speed at the start of a dive, and how quickly it slows. */
@@ -164,10 +176,8 @@ export const KEEPER = {
   diveDuration: 1.3,
   /** How far off their line they stand. */
   lineOffset: 1,
-  /** Seconds with the ball at their feet before picking it up (only inside their own box). */
-  pickUpDelay: 1,
   /** Seconds a computer-controlled keeper holds the ball before releasing it. */
-  holdTime: 1.5,
+  holdTime: 2.5,
   /** Where the ball sits when held in the hands. */
   holdHeight: 1.1,
   holdDistance: 0.35,
@@ -296,6 +306,28 @@ export const KICK = {
   shotPlacement: [0.2, 0.75],
 } as const;
 
+/** Through-balls: chips into the space ahead of a team-mate (see sim/through.ts). */
+export const THROUGH = {
+  /** Pass and lob pressed within this many seconds of each other count as pressed together. */
+  chordWindow: 0.1,
+  /** How far beyond the receiver the ball lands, for a tap and for a full charge. */
+  minAhead: 5,
+  maxAhead: 24,
+  /** It is never aimed closer than this to the edge of the pitch. */
+  edgeMargin: 3,
+  /** It follows the receiver's run if that run gains at least this much ground; otherwise it goes straight up the pitch. */
+  runMinGain: 2,
+  /**
+   * The computer: a player on the ball spots a team-mate's run in behind
+   * about this many times a second at 100 vision (less with less),
+   */
+  spotsPerSecond: 2,
+  /** plays it no further than this, */
+  maxRange: 32,
+  /** and puts it this far ahead of the runner, or to the end of the run if that is nearer. */
+  computerAhead: 14,
+} as const;
+
 export const TACKLE = {
   /**
    * A player on the ball has their body between it and anyone behind them.
@@ -310,17 +342,19 @@ export const TACKLE = {
    * only this share of their dribbling counts in the dice contest.
    */
   standingStillDribbling: 0.3,
-  /** A player who has only just got the ball can't be tackled for this long: time for one touch and a pass. */
-  firstTouchGrace: 0.45,
+  /**
+   * A player who has only just got the ball can't be tackled for this long:
+   * time for one touch. Kept shorter than `standingWindow`, so a tackle made
+   * the moment they receive it still connects once the touch is over.
+   */
+  firstTouchGrace: 0.3,
   /** A tackler who loses the dice roll is left flat-footed for this long. */
   missStun: 0.2,
   /** A standing tackle wins the ball if it is this close during the first `standingWindow` seconds. */
-  standingReach: 1.9,
-  standingWindow: 0.3,
+  standingReach: 2.5,
+  standingWindow: 0.35,
   /** Total time a standing tackle takes, including the recovery after a miss. */
-  standingDuration: 0.35,
-  /** You move at this share of normal speed while making a standing tackle. */
-  standingSpeedFactor: 0.5,
+  standingDuration: 0.4,
   /** Pressing shoot this soon after tackle still counts as pressing both together. */
   chordWindow: 0.1,
 
@@ -436,12 +470,24 @@ export const ATTACK = {
 export const MARKING = {
   /** They stand this far from the attacker, on the line between them and the goal. */
   goalSide: 1.5,
-  /** They aim for where the attacker will be this many seconds from now, so as not to trail behind a run. */
+  /**
+   * They aim for where the attacker will be this many seconds from now. For
+   * an attacker making a run that is further along the run, so the marker
+   * sets off with them instead of trailing behind.
+   */
   lookAhead: 0.4,
   /** A marker this far from where they should be sprints to make it up. */
   sprintWhenAdrift: 4,
   /** Midfielders only pick up attackers who are within this distance of the goal they are defending. */
   midfieldersMarkWithin: 45,
+  /**
+   * An attacker this close to the goal, or making a run in behind from
+   * anywhere, must not be left free: midfielders and wingers track back for
+   * them too, and everyone looks `dangerReach` times further than their
+   * usual marking radius, from wherever they are standing.
+   */
+  dangerWithin: 30,
+  dangerReach: 1.6,
 } as const;
 
 /** Fixed numbers the computer-controlled players use, whatever their skill. */
@@ -505,11 +551,16 @@ export const AI = {
    * so a defender in front of the ball takes over from one chasing behind it.
    */
   pressFromBehindPenalty: 10,
-  /** They attempt a tackle once the ball is within this share of a standing tackle's reach. */
-  tackleRange: 0.85,
+  /**
+   * They attempt a tackle once the ball is within this share of a standing
+   * tackle's reach (about 1.6 m). You can try from the full reach.
+   */
+  tackleRange: 0.65,
   /** They consider a slide tackle when the ball is between these distances away. */
   slideFrom: 2.2,
   slideTo: 4,
+  /** Within this distance of the opposition goal line they never just hoof it forward. */
+  noClearanceWithin: 35,
   /**
    * When they shoot. With a clear run at goal they keep carrying the ball
    * until they are this close, then shoot.
@@ -664,16 +715,14 @@ export const SIDES = {
 } as const;
 
 export const CONTROL = {
-  /** Space steps through this many of your best-placed players. */
-  switchChoices: 3,
-  /** "Best placed" looks at where the ball will be this many seconds from now, */
+  /** "Nearest to the ball" measures to where the ball will be this many seconds from now. */
   switchLookAhead: 0.6,
   /**
-   * and when the other team has it, counts a player they have already run
-   * past as this many metres further away, so you get a defender who is
-   * still between the ball and your goal.
+   * Each time an opponent gets the ball you are given your nearest player
+   * without asking, but only if they are this many metres nearer than the
+   * one you have. Otherwise you keep your player.
    */
-  switchBeatenPenalty: 10,
+  autoSwitchMargin: 5,
 } as const;
 
 /**

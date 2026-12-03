@@ -124,6 +124,7 @@ export function createWorld(userClub: ClubId = CLUB_IDS[0], opponent?: ClubId): 
       lastKicker: null,
       lastStriker: null,
       pickupLock: 0,
+      runOnto: null,
       looseFor: 0,
       justKicked: false,
       isShot: false,
@@ -131,6 +132,7 @@ export function createWorld(userClub: ClubId = CLUB_IDS[0], opponent?: ClubId): 
       fromRestart: null,
     },
     controlled: players[0],
+    autoSwitchedFor: null,
     charge: { kind: null, time: 0, armed: true },
     passTarget: null,
     offsideSuspects: new Set(),
@@ -271,7 +273,6 @@ function movePlayerForStep(world: World, player: Player, intent: Intent, dt: num
     if (hasBall && player.sprinting) agility *= SPRINT.dribbleAgility;
     else if (atSprintPace) agility *= SPRINT.agility;
 
-    if (player.action === 'standingTackle') maxSpeed *= TACKLE.standingSpeedFactor;
     movePlayer(player, intent.move, maxSpeed, dt, agility);
     faceVelocity(player, dt);
   } else if (player.role === 'keeper') {

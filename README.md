@@ -25,11 +25,12 @@ shows the built version locally.
 | Hold `Shift`    | Sprint: a burst of speed that drains the energy bar under the player |
 | Hold `C`        | Ground pass: longer hold = harder                             |
 | Hold `X`        | Lob: longer hold = further                                    |
+| Hold `X` + `C`  | Through-ball: chipped into space ahead of a team-mate, who sprints on to it. Longer hold = further ahead |
 | Hold `Z`        | Shoot: longer hold = harder and higher (up/down picks a corner) |
 | Tap `Z`         | Header, when a high ball is arriving (aim with the arrows)      |
 | `Z`             | Without the ball, a standing tackle: takes the ball off an opponent within reach    |
 | `Z` + `X`       | Slide tackle: lunges in the held direction and knocks the ball away |
-| `Space`         | Switch player: steps through the three nearest the ball         |
+| `Space`         | Switch to your player nearest the ball (the game also does this for you when an opponent gets the ball far from your player) |
 
 Press `P` to pause.
 

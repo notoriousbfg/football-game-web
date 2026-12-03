@@ -16,7 +16,7 @@ const scratch = { x: 0, y: 0 };
  *  - they get under a high ball dropping in their goal area, and jump to catch it
  *  - they come out for a slow loose ball in their box
  *  - they run out of the box to sweep up a loose ball if no opponent is near it
- *  - once they have the ball they pick it up, hold it a moment, then release it
+ *  - once they have the ball in their hands they hold it a moment, then release it
  *
  * The user's keeper becomes the controlled player on getting the ball, so
  * from then on what to do with it is the user's choice.
@@ -31,10 +31,10 @@ export function updateKeeper(world: World, keeper: Player, dt: number): void {
     target.x = 0;
     target.y = keeper.pos.y;
     facePoint(keeper, target, dt);
-    // In the box they pick it up and take their time. Outside it they can't
-    // use their hands, so it is kicked away almost at once.
+    // In the box it is in their hands and they take their time. Outside it
+    // they can't use their hands, so it is kicked away almost at once.
     const inBox = inOwnPenaltyArea(keeper.team, keeper.pos.x, keeper.pos.y);
-    const wait = inBox ? KEEPER.pickUpDelay + KEEPER.holdTime : KEEPER.sweepKickDelay;
+    const wait = inBox ? KEEPER.holdTime : KEEPER.sweepKickDelay;
     if (ball.ownedFor >= wait) distribute(world, keeper);
     return;
   }
