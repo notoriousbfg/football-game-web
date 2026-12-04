@@ -104,14 +104,15 @@ export class ShotCamera {
     return this.z / Math.hypot(x - this.x, y - this.y, this.z);
   }
 
-  /** Is a player facing this way on the pitch seen from behind, and do they point to the right of the picture? */
-  viewOf(facing: number): { fromBehind: boolean; pointsRight: boolean } {
+  /**
+   * How a player facing this way on the pitch looks from here: how much of
+   * their facing is away from the camera, and how much to the right of the
+   * picture (each -1 to 1).
+   */
+  viewOf(facing: number): { away: number; right: number } {
     const x = Math.cos(facing);
     const y = Math.sin(facing);
-    return {
-      fromBehind: dot(this.forward, x, y, 0) > 0,
-      pointsRight: dot(this.right, x, y, 0) >= 0,
-    };
+    return { away: dot(this.forward, x, y, 0), right: dot(this.right, x, y, 0) };
   }
 
   /**

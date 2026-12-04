@@ -27,7 +27,7 @@ shows the built version locally.
 | Hold `X`        | Lob: longer hold = further                                    |
 | Hold `X` + `C`  | Through-ball: chipped into space ahead of a team-mate, who sprints on to it. Longer hold = further ahead |
 | Hold `Z`        | Shoot: longer hold = harder and higher (up/down picks a corner) |
-| Tap `Z`         | Header, when a high ball is arriving (aim with the arrows)      |
+| Tap `Z`         | Jump for a header when the ball is in the air: time it so the ball arrives while you are up (aim with the arrows) |
 | `Z`             | Without the ball, a standing tackle: takes the ball off an opponent within reach    |
 | `Z` + `X`       | Slide tackle: lunges in the held direction and knocks the ball away |
 | `Space`         | Switch to your player nearest the ball (the game also does this for you when an opponent gets the ball far from your player) |
@@ -153,6 +153,9 @@ src/
     stadium.ts       grass, lines, boards and stands
     goal.ts          goal frames and nets
     sprites.ts       player and ball sprites, painted once from code
+    poses.ts         the poses a player is drawn in, as joint angles (run, kick, tackle, header, dive)
+    figure.ts        paints a jointed player in a pose
+    netRipple.ts     makes the net bulge and ripple when the ball hits it
 ```
 
 Three ideas to know:

@@ -44,9 +44,10 @@ export function lobKick(
 
   // Projectile range formula, solved for the launch speed that carries that far.
   const carry = actualDistance * KICK.lobShortfall;
-  const speed = Math.sqrt((carry * BALL.gravity) / Math.sin(2 * KICK.lobAngle));
-  const forward = speed * Math.cos(KICK.lobAngle);
-  const upward = speed * Math.sin(KICK.lobAngle);
+  const loft = isCross ? KICK.crossAngle : KICK.lobAngle;
+  const speed = Math.sqrt((carry * BALL.gravity) / Math.sin(2 * loft));
+  const forward = speed * Math.cos(loft);
+  const upward = speed * Math.sin(loft);
   kickBall(ball, kicker, Math.cos(actualAngle) * forward, Math.sin(actualAngle) * forward, upward);
 }
 

@@ -103,8 +103,17 @@ export const PLAYER = {
   braking: 20,
   /** Radians per second the body can rotate. */
   turnRate: 11,
-  /** Distance covered per animation frame of the run cycle. */
-  strideLength: 0.55,
+  /**
+   * Strides lengthen with speed. One cycle of the running animation (a step
+   * with each leg) covers `shortCycle` metres at `shortCycleSpeed` or slower,
+   * and `longCycle` metres at `longCycleSpeed` or faster.
+   */
+  shortCycle: 1.4,
+  shortCycleSpeed: 2,
+  longCycle: 3.6,
+  longCycleSpeed: 10,
+  /** Slower than this is drawn as a jog, not a run. A sprint is drawn as one. */
+  jogBelow: 4.6,
   /** Solid part of a player that the ball bounces off. */
   bodyRadius: 0.45,
   bodyHeight: 1.8,
@@ -253,6 +262,8 @@ export const KICK = {
   passAssist: 1.35,
 
   lobAngle: degrees(40),
+  /** A cross is hung up higher than other lobs, which gives time to get under it and jump. */
+  crossAngle: degrees(52),
   /** Where a lob lands for a tap and for a full charge. */
   minLobDistance: 14,
   maxLobDistance: 60,
@@ -274,7 +285,7 @@ export const KICK = {
   /** With nobody to aim at, a cross drops no further across than this far beyond the middle of the goal. */
   crossFarPost: 9,
   /** A cross reaches its target at this height, ready to be headed. */
-  crossArrivalHeight: 1.8,
+  crossArrivalHeight: 2.2,
 
   /**
    * Upward speed as a share of shot speed, for a shot that isn't aimed at
@@ -414,13 +425,18 @@ export const OFFSIDE = {
 } as const;
 
 export const HEADER = {
-  /** The ball can be headed between these heights... */
+  /**
+   * A header is a jump you have to time. The ball can be headed while it is
+   * above `minHeight` and no higher than the player's head, which is
+   * `standingReach` plus however far off the ground they are at that moment,
+   */
   minHeight: 1.2,
-  maxHeight: 2.5,
-  /** ...when it is within this distance of the player. */
-  reach: 2.6,
-  /** A tap of the button is remembered for this long while the ball arrives. */
-  callTime: 3,
+  standingReach: 1.85,
+  /** and within this distance of them. */
+  reach: 1.4,
+  /** How high the jump goes at its top, and how long it lasts. */
+  jumpHeight: 0.7,
+  jumpDuration: 0.75,
   /** Within this distance of goal, a header aimed at goal is a headed shot. */
   shotRange: 20,
   shotSpeed: 17,

@@ -201,7 +201,6 @@ export function setUpKickOff(world: World): void {
   world.offsideSuspects.clear();
   world.pendingOffside = null;
   world.review = null;
-  world.header = 0;
   world.restart = { kind: 'kickOff', team: world.kickOffTeam, spot: { x: 0, y: 0 }, taker, waited: 0 };
   world.message = '';
   world.phase = 'restart';

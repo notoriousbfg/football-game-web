@@ -5,7 +5,8 @@ import { createMarkings } from './markings';
 import { BOARDS, COLOURS } from './palette';
 import type { Context } from './pixels';
 import { between, ShotCamera, type OnScreen, type Point3 } from './shotCamera';
-import { FACING, PLAYER_SPRITE, type Sprite } from './sprites';
+import type { NetRipple } from './netRipple';
+import { PLAYER_SPRITE, type Sprite } from './sprites';
 import { paintCrowdTile, paintGrassTile, SURROUND } from './stadium';
 
 /**
@@ -64,14 +65,18 @@ export class ShotView {
   private readonly uprights: Upright[] = [];
   /** Reused for every point looked up, so drawing a frame creates nothing new. */
   private readonly spot: OnScreen = { x: 0, y: 0, pixelsPerMetre: 0 };
+  /** Which goal's net is being drawn: +1 or -1. */
+  private netEnd = 0;
   /** Where the ball has just been, oldest first, and how far into the replay each was noted. */
   private readonly trail: { at: Point3; time: number }[] = [];
 
   constructor(
     private readonly ctx: Context,
     private readonly ballSprite: Sprite,
-    /** The picture of a player for a given facing (see FACING in sprites.ts). */
-    private readonly spriteOf: (player: Player, facing: number) => Sprite,
+    /** Bends the netting when the ball has just hit it. */
+    private readonly netRipple: NetRipple,
+    /** The picture of a player, given how far they face away from the camera and to the right of the picture. */
+    private readonly spriteOf: (player: Player, away: number, right: number) => Sprite,
   ) {}
 
   setViewport(width: number, height: number): void {
@@ -235,13 +240,8 @@ export class ShotView {
 
   private drawPlayer(player: Player): void {
     const { camera } = this;
-    // Which of the four pictures: seen from behind or the front, pointing left or right.
     const view = camera.viewOf(player.facing);
-    const facing = view.fromBehind
-      ? view.pointsRight ? FACING.backRight : FACING.backLeft
-      : view.pointsRight ? FACING.frontRight : FACING.frontLeft;
-
-    const sprite = this.spriteOf(player, facing);
+    const sprite = this.spriteOf(player, view.away, view.right);
     const lift = jumpLiftOf(player);
     this.drawSprite(sprite, player.pos.x, player.pos.y, lift, PLAYER_SPRITE.anchorX, PLAYER_SPRITE.anchorY, PLAYER_SIZE);
   }
@@ -304,6 +304,7 @@ export class ShotView {
 
   /** The netting: the two sides, the roof and the back, with the frame that holds the back up. */
   private drawNet(goalX: number, end: number): void {
+    this.netEnd = end;
     const backX = goalX + end * PITCH.goalDepth;
     for (const side of [-1, 1]) {
       const foot: Point3 = [goalX, side * POST, 0];
@@ -346,7 +347,8 @@ export class ShotView {
     const length = Math.hypot(from1[0] - from0[0], from1[1] - from0[1], from1[2] - from0[2]);
     const count = Math.max(1, Math.round(length / NET_SPACING));
     for (let i = 0; i <= count; i++) {
-      this.camera.traceLine(this.ctx, between(from0, from1, i / count), between(to0, to1, i / count));
+      const points = this.netRipple.strandPoints(this.netEnd, between(from0, from1, i / count), between(to0, to1, i / count));
+      for (let piece = 1; piece < points.length; piece++) this.camera.traceLine(this.ctx, points[piece - 1], points[piece]);
     }
   }
 

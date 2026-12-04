@@ -1,5 +1,5 @@
-import { HALF_LENGTH, HALF_WIDTH, KEEPER, PITCH, PLAYER } from '../config';
-import { clamp, turnTowards, type Vec2 } from '../core/math';
+import { HALF_LENGTH, HALF_WIDTH, HEADER, KEEPER, PITCH, PLAYER } from '../config';
+import { clamp, lerp, turnTowards, type Vec2 } from '../core/math';
 import { attackDirection, type Player, type World } from './types';
 
 /** A team-mate must be at least this many metres deeper to count as "behind". */
@@ -35,7 +35,14 @@ export function movePlayer(player: Player, move: Vec2, maxSpeed: number, dt: num
     vel.y += (changeY / change) * maxChange;
   }
 
-  player.distanceRun += Math.hypot(vel.x, vel.y) * dt;
+  // Strides get longer the faster they go, so the legs don't just whirr round quicker.
+  const speed = Math.hypot(vel.x, vel.y);
+  const quickness = clamp(
+    (speed - PLAYER.shortCycleSpeed) / (PLAYER.longCycleSpeed - PLAYER.shortCycleSpeed),
+    0,
+    1,
+  );
+  player.stride += (speed * dt) / lerp(PLAYER.shortCycle, PLAYER.longCycle, quickness);
   advance(player, dt);
 }
 
@@ -77,10 +84,13 @@ export function facePoint(player: Player, point: Vec2, dt: number): void {
 }
 
 /** Sliding or diving: committed to a direction and not on their feet. */
-/** How far off the ground a jumping or diving keeper is right now, in metres. */
+/** How far off the ground a player is right now, in metres: a keeper jumping or diving, or anyone going up for a header. */
 export function jumpLiftOf(player: Player): number {
   if (player.action === 'jump') {
     return KEEPER.jumpHeight * Math.sin((Math.PI * player.actionTime) / KEEPER.jumpDuration);
+  }
+  if (player.action === 'header') {
+    return HEADER.jumpHeight * Math.sin((Math.PI * player.actionTime) / HEADER.jumpDuration);
   }
   if (isDivingHigh(player)) {
     const peak = clamp(player.diveHeight - KEEPER.stretchReach, 0, KEEPER.maxDiveLift);

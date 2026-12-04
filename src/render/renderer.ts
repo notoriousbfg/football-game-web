@@ -1,6 +1,6 @@
-import { HALF_LENGTH, HALF_WIDTH, PLAYER, VIEW } from '../config';
+import { HALF_LENGTH, HALF_WIDTH, HEADER, PLAYER, VIEW } from '../config';
 import { chargePower } from '../sim/actions';
-import { isDivingHigh, isOnTheFloor, jumpLiftOf, STANDING_SPEED } from '../sim/player';
+import { isDivingHigh, jumpLiftOf, STANDING_SPEED } from '../sim/player';
 import type { SquadPlayer } from '../sim/attributes';
 import {
   attackDirection,
@@ -13,6 +13,7 @@ import { Camera } from './camera';
 import { drawGoalHalf, GOAL_FAR_DEPTH, GOAL_NEAR_DEPTH } from './goal';
 import { COLOURS, matchKits, type ClubKits } from './palette';
 import { drawMinimap } from './minimap';
+import { NetRipple } from './netRipple';
 import type { Context } from './pixels';
 import {
   createBallSprite,
@@ -20,9 +21,11 @@ import {
   createRingSprite,
   createShadowSprite,
   createStarSprite,
-  FACING,
+  facingFor,
   FRAME,
+  headOffset,
   PLAYER_SPRITE,
+  RUN_FRAMES,
   type PlayerSprites,
   type Sprite,
 } from './sprites';
@@ -70,6 +73,7 @@ export class Renderer {
   private readonly marker = createRingSprite(30, 13, COLOURS.marker);
   private readonly passTarget = createRingSprite(32, 14, COLOURS.passTarget);
   /** Each player's pictures, and whose look they were painted from. */
+  private readonly netRipple = new NetRipple();
   private readonly playerSprites = new Map<Player, { of: SquadPlayer; sprites: PlayerSprites }>();
   private readonly drawables: Drawable[] = [];
   /** What each team is wearing today. */
@@ -85,8 +89,8 @@ export class Renderer {
     if (!ctx) throw new Error('2D canvas is not available');
     this.ctx = ctx;
     this.kits = matchKits(world.teams.home.club, world.teams.away.club);
-    this.shotView = new ShotView(ctx, this.ballSprite, (player, facing) =>
-      this.spritesFor(player)[facing][animationFrame(player)],
+    this.shotView = new ShotView(ctx, this.ballSprite, this.netRipple, (player, away, right) =>
+      this.spriteOf(player, away, right, false),
     );
 
     for (const player of world.players) {
@@ -110,8 +114,8 @@ export class Renderer {
 
     for (const end of [-1, 1] as const) {
       this.drawables.push(
-        { depth: GOAL_FAR_DEPTH, updateDepth() {}, draw: () => drawGoalHalf(this.ctx, this.camera, end, 'far') },
-        { depth: GOAL_NEAR_DEPTH, updateDepth() {}, draw: () => drawGoalHalf(this.ctx, this.camera, end, 'near') },
+        { depth: GOAL_FAR_DEPTH, updateDepth() {}, draw: () => drawGoalHalf(this.ctx, this.camera, end, 'far', this.netRipple) },
+        { depth: GOAL_NEAR_DEPTH, updateDepth() {}, draw: () => drawGoalHalf(this.ctx, this.camera, end, 'near', this.netRipple) },
       );
     }
 
@@ -122,6 +126,7 @@ export class Renderer {
 
   render(frameTime: number): void {
     const { ctx, canvas, world, camera } = this;
+    this.netRipple.update(world);
 
     if (world.phase === 'replay') {
       this.shotView.draw(world);
@@ -204,20 +209,32 @@ export class Renderer {
     if (entry?.of !== player.profile) {
       const kits = this.kits[player.team];
       const kit = player.role === 'keeper' ? kits.keeper : kits.outfield;
-      entry = { of: player.profile, sprites: createPlayerSprites(kit, player.look, player.number) };
+      entry = { of: player.profile, sprites: createPlayerSprites(kit, player.look, player.number, player.role === 'keeper') };
       this.playerSprites.set(player, entry);
     }
     return entry.sprites;
   }
 
+  /** The picture for a player as they are now, given which way they face as the camera sees it (see facingFor). */
+  private spriteOf(player: Player, away: number, right: number, windingUp: boolean): Sprite {
+    const frame = animationFrame(player, windingUp);
+    return this.spritesFor(player)[facingFor(away, right, frame)][frame];
+  }
+
   private drawPlayer(player: Player): void {
-    const sprites = this.spritesFor(player);
-    const sprite = sprites[facingOnScreen(player.facing)][animationFrame(player)];
+    // The player you control draws their leg back while you hold a kick button.
+    const windingUp = player === this.world.controlled && this.world.charge.kind !== null;
+    // The camera looks across the pitch, so "away" is towards the far touchline and "right" is up the pitch.
+    const frame = animationFrame(player, windingUp);
+    const facing = facingFor(Math.sin(player.facing), Math.cos(player.facing), frame);
+    const sprite = this.spritesFor(player)[facing][frame];
     const lift = jumpLiftOf(player);
     this.drawSprite(sprite, player.pos.x, player.pos.y, lift, PLAYER_SPRITE.anchorX, PLAYER_SPRITE.anchorY);
     if (player.star) {
+      // Over their head, wherever the pose has put it, and up with them when they jump.
       const { star } = this;
-      this.drawSprite(star, player.pos.x, player.pos.y, STAR_HEIGHT, star.width / 2, star.height);
+      const anchorX = star.width / 2 - headOffset(facing, frame);
+      this.drawSprite(star, player.pos.x, player.pos.y, STAR_HEIGHT + lift, anchorX, star.height);
     }
   }
 
@@ -319,18 +336,27 @@ export class Renderer {
 }
 
 /** Picks the sprite direction that best matches a facing angle on the pitch. */
-function facingOnScreen(facing: number): number {
-  const pointsRight = Math.cos(facing) >= 0;
-  const pointsAway = Math.sin(facing) > 0;
-  if (pointsAway) return pointsRight ? FACING.backRight : FACING.backLeft;
-  return pointsRight ? FACING.frontRight : FACING.frontLeft;
-}
-
-function animationFrame(player: Player): number {
-  // A keeper's dive: springing up for a high shot, stretched out on the grass otherwise.
-  if (player.action === 'dive') return isDivingHigh(player) ? FRAME.dive : FRAME.landed;
-  if (isOnTheFloor(player)) return FRAME.slide;
-  if (player.kickTimer > 0 || player.action === 'standingTackle') return FRAME.kick;
-  if (Math.hypot(player.vel.x, player.vel.y) < STANDING_SPEED) return FRAME.idle;
-  return FRAME.run + (Math.floor(player.distanceRun / PLAYER.strideLength) % FRAME.runFrames);
+function animationFrame(player: Player, windingUp: boolean): number {
+  switch (player.action) {
+    case 'dive':
+      // Springing up for a high shot; stretched out on the grass for a low one, or once landed.
+      return isDivingHigh(player) ? FRAME.dive : FRAME.landed;
+    case 'jump':
+      return FRAME.reach;
+    case 'header':
+      return player.actionTime < HEADER.jumpDuration / 2 ? FRAME.headerRise : FRAME.headerHit;
+    case 'slideTackle':
+      return FRAME.slide;
+    case 'standingTackle':
+      return FRAME.tackle;
+  }
+  if (player.kickTimer > 0) {
+    return player.kickTimer > PLAYER.kickAnimationTime / 2 ? FRAME.kick : FRAME.followThrough;
+  }
+  if (windingUp) return FRAME.windUp;
+  const speed = Math.hypot(player.vel.x, player.vel.y);
+  if (speed < STANDING_SPEED) return FRAME.idle;
+  // Which running cycle: a jog, a run or a sprint. `stride` counts cycles, so its fraction is how far through one they are.
+  const gait = player.sprinting ? FRAME.sprint : speed < PLAYER.jogBelow ? FRAME.jog : FRAME.run;
+  return gait + (Math.floor(player.stride * RUN_FRAMES) % RUN_FRAMES);
 }

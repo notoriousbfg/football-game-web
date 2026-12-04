@@ -320,7 +320,7 @@ function lobPass(world: World, kicker: Player, aim: number, power: number): void
   if (crossTo) {
     // An ordinary lob drops at the receiver's feet. A cross is hit a little
     // further so that it is still at head height when it gets to them.
-    const beyond = KICK.crossArrivalHeight / Math.tan(KICK.lobAngle);
+    const beyond = KICK.crossArrivalHeight / Math.tan(KICK.crossAngle);
     distance = (distance + beyond) / KICK.lobShortfall;
   }
 

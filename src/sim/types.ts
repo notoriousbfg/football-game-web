@@ -64,10 +64,10 @@ export interface Player {
   sprintRun: boolean;
   /** Seconds left of the kicking animation. */
   kickTimer: number;
-  /** Total distance run, used to drive the run animation. */
-  distanceRun: number;
+  /** How many cycles of the running animation they have run: a step with each leg is one. */
+  stride: number;
   /** The committed move this player is in the middle of, and how long it has lasted. */
-  action: 'none' | 'standingTackle' | 'slideTackle' | 'dive' | 'jump';
+  action: 'none' | 'standingTackle' | 'slideTackle' | 'dive' | 'jump' | 'header';
   actionTime: number;
   /** How high the shot a keeper is diving for will arrive, in metres. */
   diveHeight: number;
@@ -206,8 +206,6 @@ export interface World {
   passSnapshot: OffsideReview;
   /** Set while an offside replay is on screen: it is `passSnapshot`, with the offender filled in. */
   review: OffsideReview | null;
-  /** Seconds left in which a called header will be played (see header.ts). */
-  header: number;
   restart: Restart | null;
   /** Shown across the screen while play is stopped. */
   message: string;

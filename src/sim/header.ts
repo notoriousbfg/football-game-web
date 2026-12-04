@@ -6,47 +6,51 @@ import { shootingNowOf } from './attributes';
 import { kickBall } from './ball';
 import { kickError, rollDie } from './dice';
 import { passSpeedToReach } from './kicks';
-import { attackDirection, isUserTeam, type Player, type World } from './types';
+import { jumpLiftOf } from './player';
+import { attackDirection, type Ball, type Player, type World } from './types';
 
 /**
  * Heading a ball that is in the air.
  *
- * Tapping shoot while a high ball is on its way "calls" the header. It is
- * then played automatically by whichever of the user's players the ball
- * reaches at head height, so the tap doesn't need split-second timing and
- * works whether or not the receiver is the player currently being controlled.
+ * Tapping shoot while the ball is in the air makes your player jump. If the
+ * ball comes within reach of their head while they are up, they head it, so
+ * the jump has to be timed: the higher the ball, the nearer the top of the
+ * jump they must be when it arrives. Once off the ground they can't steer.
  *
  * Like a kick, a header is assisted: aimed at goal it goes for goal,
  * otherwise it is nodded to a team-mate in the direction held.
  */
-export function updateHeader(world: World, intent: Intent, dt: number): void {
+export function updateHeader(world: World, intent: Intent): void {
   const { ball } = world;
+  if (ball.owner) return;
 
-  if (ball.owner) {
-    world.header = 0;
-    return;
-  }
-
+  const player = world.controlled;
   const inTheAir = ball.pos.z > HEADER.minHeight || ball.vel.z > 0;
-  if (intent.head && inTheAir) world.header = HEADER.callTime;
-  if (world.header <= 0) return;
-  world.header -= dt;
-
-  if (ball.pos.z < HEADER.minHeight || ball.pos.z > HEADER.maxHeight) return;
-
-  for (const player of world.players) {
-    if (!isUserTeam(player) || player.role === 'keeper' || player.stunTimer > 0) continue;
-    const distance = Math.hypot(ball.pos.x - player.pos.x, ball.pos.y - player.pos.y);
-    if (distance > HEADER.reach) continue;
-
-    world.header = 0;
-    if (world.offsideSuspects.has(player)) {
-      world.pendingOffside = player;
-    } else {
-      headBall(world, player, intent);
-    }
-    return;
+  const canJump = player.action === 'none' && player.role !== 'keeper' && player.stunTimer <= 0;
+  if (intent.head && inTheAir && canJump) {
+    player.action = 'header';
+    player.actionTime = 0;
   }
+
+  // They get one touch per jump: not a second go at a ball they have just headed.
+  const alreadyHeaded = ball.lastKicker === player && ball.pickupLock > 0;
+  if (player.action !== 'header' || alreadyHeaded || !canHead(ball, player)) return;
+
+  if (world.offsideSuspects.has(player)) world.pendingOffside = player;
+  else headBall(world, player, intent);
+}
+
+/** Is the ball within reach of this player's head right now? */
+function canHead(ball: Ball, player: Player): boolean {
+  const headHeight = HEADER.standingReach + jumpLiftOf(player);
+  if (ball.pos.z < HEADER.minHeight || ball.pos.z > headHeight) return false;
+  return Math.hypot(ball.pos.x - player.pos.x, ball.pos.y - player.pos.y) <= HEADER.reach;
+}
+
+/** Advances a jump for a header until the player is back on the ground. */
+export function updateHeaderJump(player: Player, dt: number): void {
+  player.actionTime += dt;
+  if (player.actionTime >= HEADER.jumpDuration) player.action = 'none';
 }
 
 function headBall(world: World, player: Player, intent: Intent): void {
@@ -87,5 +91,4 @@ function headBall(world: World, player: Player, intent: Intent): void {
 
   kickBall(ball, player, Math.cos(angle) * speed, Math.sin(angle) * speed, lift);
   ball.isShot = atGoal;
-  world.controlled = player;
 }

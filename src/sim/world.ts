@@ -18,7 +18,7 @@ import {
   type ClubId,
 } from './attributes';
 import { FORMATIONS, type Slot } from './formations';
-import { updateHeader } from './header';
+import { updateHeader, updateHeaderJump } from './header';
 import { updateKeeper, updateSave } from './keeper';
 import { FIRST_KICK_OFF, setUpKickOff, updateMatch, updatePossession } from './match';
 import { markOffsidePositions } from './offside';
@@ -75,7 +75,7 @@ export function createWorld(userClub: ClubId = CLUB_IDS[0], opponent?: ClubId): 
       sprinting: false,
       sprintRun: false,
       kickTimer: 0,
-      distanceRun: 0,
+      stride: 0,
       action: 'none',
       actionTime: 0,
       diveHeight: 0,
@@ -145,7 +145,6 @@ export function createWorld(userClub: ClubId = CLUB_IDS[0], opponent?: ClubId): 
       offender: null,
     },
     review: null,
-    header: 0,
     restart: null,
     message: '',
     score: { home: 0, away: 0 },
@@ -174,7 +173,7 @@ export function stepWorld(world: World, intent: Intent, dt: number): void {
 
   // What the person at the keyboard wants.
   if (world.phase === 'play' || world.phase === 'restart') handleActions(world, intent, dt);
-  if (world.phase === 'play') updateHeader(world, intent, dt);
+  if (world.phase === 'play') updateHeader(world, intent);
 
   // What every computer-controlled player should be doing...
   if (!ball.owner) forecastBall(ball);
@@ -187,6 +186,7 @@ export function stepWorld(world: World, intent: Intent, dt: number): void {
     player.tackleCooldown = Math.max(0, player.tackleCooldown - dt);
     if (world.phase === 'play') tire(player, dt);
     if (player.action === 'dive' || player.action === 'jump') updateSave(player, dt);
+    else if (player.action === 'header') updateHeaderJump(player, dt);
     else if (player.action !== 'none') updateTackle(world, player, dt);
     movePlayerForStep(world, player, intent, dt);
   }
@@ -239,7 +239,7 @@ function movePlayerForStep(world: World, player: Player, intent: Intent, dt: num
     // An offside replay is a freeze-frame: nobody moves until it is over.
     player.vel.x = 0;
     player.vel.y = 0;
-  } else if (player.action === 'jump' || interval) {
+  } else if (player.action === 'jump' || player.action === 'header' || interval) {
     // In the air (no steering until they land), or the whistle has gone.
     movePlayer(player, STANDING_STILL, PLAYER.runSpeed, dt);
   } else if (isOnTheFloor(player)) {

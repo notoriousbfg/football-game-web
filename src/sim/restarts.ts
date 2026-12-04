@@ -80,7 +80,6 @@ function stopPlay(world: World, kind: RestartKind, team: TeamId, x: number, y: n
   world.restart = { kind, team, spot: { x, y }, taker: null, waited: 0 };
   world.charge.kind = null;
   world.passTarget = null;
-  world.header = 0;
   world.offsideSuspects.clear();
 }
 

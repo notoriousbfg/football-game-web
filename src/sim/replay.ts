@@ -23,7 +23,7 @@ const PLAYER_FIELDS = 10;
 /** The ball's x, y and z come after the players. */
 const BALL_FIELDS = 3;
 
-const ACTIONS: Player['action'][] = ['none', 'standingTackle', 'slideTackle', 'dive', 'jump'];
+const ACTIONS: Player['action'][] = ['none', 'standingTackle', 'slideTackle', 'dive', 'jump', 'header'];
 
 export interface Recorder {
   frames: Float32Array;
@@ -93,7 +93,7 @@ export function record(world: World, dt: number): void {
     frames[at++] = ACTIONS.indexOf(player.action);
     frames[at++] = player.actionTime;
     frames[at++] = player.kickTimer;
-    frames[at++] = player.distanceRun;
+    frames[at++] = player.stride;
     frames[at++] = player.diveHeight;
   }
   frames[at++] = world.ball.pos.x;
@@ -175,7 +175,7 @@ function showFrame(world: World, frame: number, blend: number): void {
     player.action = ACTIONS[frames[at + 5]];
     player.actionTime = frames[at + 6];
     player.kickTimer = frames[at + 7];
-    player.distanceRun = frames[at + 8];
+    player.stride = frames[at + 8];
     player.diveHeight = frames[at + 9];
     at += PLAYER_FIELDS;
     next += PLAYER_FIELDS;
