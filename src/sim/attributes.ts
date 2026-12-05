@@ -172,6 +172,17 @@ export function sprintSpeedOf(player: Player, hasBall: boolean): number {
   return speed * SPRINT.withBall * scaled(player.attributes.dribbling, ATTRIBUTE_EFFECTS.dribbleSpeed);
 }
 
+/**
+ * How sharply a player without the ball can change direction right now, as
+ * a multiple of normal acceleration. Anyone going faster than their normal
+ * running speed has momentum: they turn and stop much more slowly, whether
+ * they are still sprinting or have only just eased off.
+ */
+export function agilityOf(player: Player): number {
+  const atSprintPace = Math.hypot(player.vel.x, player.vel.y) > runSpeedOf(player);
+  return atSprintPace ? SPRINT.agility : 1;
+}
+
 /** Seconds of sprinting in a full energy bar. */
 export function sprintDurationOf(player: Player): number {
   return scaled(player.attributes.physical, ATTRIBUTE_EFFECTS.sprintDuration);

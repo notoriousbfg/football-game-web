@@ -45,6 +45,15 @@ In the final quarter of the pitch a lob becomes a cross: it goes to a
 team-mate in the penalty area whichever way you are facing, arriving at head
 height. Hold longer for a team-mate further away.
 
+## Playing offline
+
+The published game works with no internet connection. Open it once while
+connected and the browser keeps its own copy; after that the same address
+opens offline, and it updates itself whenever there is a connection. This is
+done by a service worker, `public/sw.js`, registered by `src/core/offline.ts`.
+It only applies to the built game (`npm run build`, then `npm run preview` to
+try it locally), not to `npm run dev`.
+
 ## Players, attributes and dice
 
 Each player has eight attributes scored out of 100, kept in

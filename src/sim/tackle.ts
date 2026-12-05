@@ -7,8 +7,9 @@ import { isHoldingInHands, type Ball, type Player, type World } from './types';
 /**
  * Two ways to win the ball:
  *
- *  - Standing tackle: a quick, safe poke. If an opponent's ball is within
- *    reach, you take it cleanly and they are left flat-footed for a moment.
+ *  - Standing tackle: a quick step in towards the ball (the player lunges
+ *    at it by themselves, see world.ts). If it comes within reach you take
+ *    it cleanly and the opponent is left flat-footed for a moment.
  *  - Slide tackle: a committed lunge in one direction. It covers far more
  *    ground and knocks the ball away rather than winning it, and you are on
  *    the floor until it finishes.
@@ -38,11 +39,15 @@ export function updateTackle(world: World, player: Player, dt: number): void {
   if (player.action === 'standingTackle') {
     const canWin = live && player.actionTime <= TACKLE.standingWindow && ball.owner !== null;
     if (canWin && isWinnable(ball, player, TACKLE.standingReach)) {
-      // In range: now it is the tackler's tackling (less of it from behind)
-      // against the dribbler's dribbling. One roll per tackle.
+      // In range: now it is the tackler's tackling against the dribbler's
+      // dribbling. One roll per tackle, and the tackler wins a tie. From the
+      // front or side the tackler has a big edge. From behind, where the
+      // dribbler's body is in the way, it is an even contest.
       const owner = ball.owner!;
-      const tackling = player.attributes.tackling * (isBehind(owner, player) ? TACKLE.fromBehind : 1);
-      if (winsContest(tackling, dribblingNowOf(ball, owner))) {
+      const behind = isBehind(owner, player);
+      const tackling = player.attributes.tackling * (behind ? 1 : TACKLE.fromFront);
+      const dribbling = dribblingNowOf(ball, owner) * (behind ? 1 : TACKLE.facingDribbling);
+      if (winsContest(tackling, dribbling, true)) {
         owner.stunTimer = TACKLE.stunTime;
         giveBall(world, player);
       } else {

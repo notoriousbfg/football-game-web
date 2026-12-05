@@ -366,26 +366,46 @@ function paintHead(
   // A rounded block of skin.
   block(-2, 0, 5, 8, skin.base);
   block(-3, 1, 7, 6, skin.base);
-  block(-2, 0, 5, 1, skin.dark);
 
-  if (!fromBehind) {
-    // Seen from the side the eyes are towards the front of the head. From in front they are either side of the middle.
-    block(endOn ? -2 : 0, 4, 1, 2, COLOURS.eye);
-    block(endOn ? 1 : 2, 4, 1, 2, COLOURS.eye);
-    block(endOn ? -1 : 1, 1, 2, 1, skin.dark);
+  // The face, from the top down: brows, eyes, nose, mouth. Hair is painted
+  // afterwards, so a fringe can come down over the brows.
+  if (!fromBehind && endOn) {
+    // From in front: symmetrical, with the nose a shadow down the middle.
+    block(-2, 5, 2, 1, skin.dark);
+    block(1, 5, 2, 1, skin.dark);
+    block(-2, 4, 1, 1, COLOURS.eye);
+    block(2, 4, 1, 1, COLOURS.eye);
+    block(0, 3, 1, 1, skin.dark);
+    block(-1, 1, 3, 1, skin.dark);
+    block(-3, 3, 1, 2, skin.dark);
+    block(3, 3, 1, 2, skin.dark);
+  } else if (!fromBehind) {
+    // From the side, turned a little towards the camera: both eyes towards
+    // the front of the head, the nose sticking out past it, an ear behind.
+    block(0, 5, 3, 1, skin.dark);
+    block(0, 4, 1, 1, COLOURS.eye);
+    block(2, 4, 1, 1, COLOURS.eye);
+    block(4, 3, 1, 1, skin.base);
+    block(3, 2, 1, 1, skin.dark);
+    block(1, 1, 2, 1, skin.dark);
+    block(-2, 3, 1, 2, skin.dark);
   }
 
   /** Close-cropped hair: the base of most styles. From behind it covers the whole head. */
   const cap = () => {
     block(-2, 7, 5, 1, hair.base);
+    block(-3, 6, 7, 1, hair.base);
     if (fromBehind) {
-      block(-3, 2, 7, 5, hair.base);
+      block(-3, 2, 7, 4, hair.base);
       block(-3, 2, 7, 1, hair.dark);
+    } else if (endOn) {
+      // A little at each temple, above the ears.
+      block(-3, 5, 1, 1, hair.base);
+      block(3, 5, 1, 1, hair.base);
     } else {
-      block(-3, 5, 7, 2, hair.base);
-      // Down the back of the head, or a little at each temple.
-      block(-3, 3, endOn ? 1 : 2, 2, hair.base);
-      if (endOn) block(3, 3, 1, 2, hair.base);
+      // Down the back of the head, behind the ear.
+      block(-3, 3, 1, 3, hair.base);
+      block(-2, 5, 1, 1, hair.base);
     }
     block(0, 7, 2, 1, hair.light);
   };
@@ -401,17 +421,28 @@ function paintHead(
       cap();
       block(-3, 8, 7, 2, hair.base);
       block(-4, 5, 9, 3, hair.base);
-      block(-4, 3, 2, 2, hair.base);
-      if (fromBehind || endOn) block(3, 3, 2, 2, hair.base);
-      if (fromBehind) block(-2, 3, 5, 2, hair.base);
+      if (fromBehind) {
+        block(-4, 3, 9, 2, hair.base);
+      } else if (endOn) {
+        // Outside the ears, so the eyes stay clear of it.
+        block(-4, 3, 1, 2, hair.base);
+        block(4, 3, 1, 2, hair.base);
+      } else {
+        block(-4, 3, 2, 2, hair.base);
+      }
       block(0, 9, 3, 1, hair.light);
       break;
     case 'long':
       cap();
-      // Down past the collar at the back.
-      if (fromBehind) block(-3, -2, 7, 4, hair.base);
-      else block(-4, -2, 2, 8, hair.base);
-      if (endOn && !fromBehind) block(3, -2, 2, 8, hair.base);
+      // Down past the collar: across the back, or behind each ear from in front.
+      if (fromBehind) {
+        block(-3, -2, 7, 4, hair.base);
+      } else if (endOn) {
+        block(-4, -2, 1, 8, hair.base);
+        block(4, -2, 1, 8, hair.base);
+      } else {
+        block(-4, -2, 2, 8, hair.base);
+      }
       break;
     case 'mohawk':
       // Shaved sides with a strip standing up along the middle.

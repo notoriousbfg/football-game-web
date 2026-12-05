@@ -5,6 +5,7 @@ import { driveOutfielder, planTeam } from './ai';
 import { updateBall } from './ball';
 import { forecastBall } from './forecast';
 import {
+  agilityOf,
   dribbleAgilityOf,
   dribbleSpeedOf,
   fitnessDrainOf,
@@ -26,6 +27,7 @@ import {
   faceVelocity,
   isOnTheFloor,
   movePlayer,
+  runTowards,
   separatePlayers,
   slidePlayer,
 } from './player';
@@ -252,26 +254,24 @@ function movePlayerForStep(world: World, player: Player, intent: Intent, dt: num
     if (player === world.controlled && aiming) {
       player.facing = limitAim(world.restart, Math.atan2(intent.move.y, intent.move.x));
     }
+  } else if (player.action === 'standingTackle' && ball.owner && ball.owner.team !== player.team) {
+    // A standing tackle is a lunge: they go for the ball flat out without being steered.
+    runTowards(player, ball.pos, sprintSpeedOf(player, false), dt);
+    faceVelocity(player, dt);
   } else if (player.stunTimer > 0 || world.restart?.kind === 'kickOff') {
     // Stunned, or waiting in their own half for the kick-off to be taken.
     movePlayer(player, STANDING_STILL, PLAYER.runSpeed, dt);
   } else if (player === world.controlled) {
     const hasBall = ball.owner === player;
     let maxSpeed = hasBall ? dribbleSpeedOf(player) : runSpeedOf(player);
-    // With the ball, how sharply they can turn depends on their dribbling.
-    let agility = hasBall ? dribbleAgilityOf(player) : 1;
+    // With the ball, how sharply they can turn depends on their dribbling,
+    // and less so at a sprint. Without it, anyone at sprinting pace has
+    // momentum (see agilityOf).
+    let agility = hasBall ? dribbleAgilityOf(player) : agilityOf(player);
 
     const moving = intent.move.x !== 0 || intent.move.y !== 0;
-    // Anyone moving faster than their normal top speed has momentum, whether
-    // they are still sprinting or have just let go of the button.
-    const atSprintPace = Math.hypot(player.vel.x, player.vel.y) > maxSpeed;
-
     if (updateEnergy(player, intent.sprint && moving, dt)) maxSpeed = sprintSpeedOf(player, hasBall);
-
-    // Sprinting with the ball is barely quicker than dribbling and much harder
-    // to steer. Without it, the extra pace builds, turns and stops slowly.
     if (hasBall && player.sprinting) agility *= SPRINT.dribbleAgility;
-    else if (atSprintPace) agility *= SPRINT.agility;
 
     movePlayer(player, intent.move, maxSpeed, dt, agility);
     faceVelocity(player, dt);

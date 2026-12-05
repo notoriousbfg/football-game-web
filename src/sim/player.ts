@@ -114,16 +114,22 @@ export function isOnTheFloor(player: Player): boolean {
 
 const runMove = { x: 0, y: 0 };
 
-/** Heads for a point at up to `speed`, easing off on arrival so the player settles on it. */
-export function runTowards(player: Player, point: Vec2, speed: number, dt: number): void {
+/**
+ * Heads for a point at up to `speed`, easing off on arrival so the player
+ * settles on it. With less `agility` (see movePlayer) they take longer to
+ * stop, so they start easing off from further out.
+ */
+export function runTowards(player: Player, point: Vec2, speed: number, dt: number, agility = 1): void {
   const offsetX = point.x - player.pos.x;
   const offsetY = point.y - player.pos.y;
   const distance = Math.hypot(offsetX, offsetY);
 
-  const effort = distance > 1e-6 ? Math.min(1, distance) / distance : 0;
+  // The fastest they can be going and still pull up at the point.
+  const stoppingSpeed = Math.sqrt(2 * PLAYER.acceleration * agility * distance);
+  const effort = distance > 1e-6 ? Math.min(1, distance, stoppingSpeed / speed) / distance : 0;
   runMove.x = offsetX * effort;
   runMove.y = offsetY * effort;
-  movePlayer(player, runMove, speed, dt);
+  movePlayer(player, runMove, speed, dt, agility);
 }
 
 /** Nudges apart any two players standing on top of each other. */

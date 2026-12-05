@@ -32,11 +32,13 @@ export function rollDie(attribute: number): number {
 
 /**
  * A contest between two players, such as a tackler against a dribbler. Both
- * roll, and the challenger must roll higher to win: a tie goes to the
- * player defending what they have.
+ * roll, and the higher roll wins. A tie goes to the player defending what
+ * they have, unless `challengerWinsTies`.
  */
-export function winsContest(challengerAttribute: number, defenderAttribute: number): boolean {
-  return rollDie(challengerAttribute) > rollDie(defenderAttribute);
+export function winsContest(challengerAttribute: number, defenderAttribute: number, challengerWinsTies = false): boolean {
+  const challenger = rollDie(challengerAttribute);
+  const defender = rollDie(defenderAttribute);
+  return challenger > defender || (challengerWinsTies && challenger === defender);
 }
 
 /**

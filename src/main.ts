@@ -1,6 +1,7 @@
 import { SIMULATION_RATE } from './config';
 import { Keyboard } from './core/input';
 import { startLoop } from './core/loop';
+import { keepPlayableOffline } from './core/offline';
 import { Hud } from './render/hud';
 import { LineupScreen } from './render/lineupScreen';
 import { Renderer } from './render/renderer';
@@ -65,3 +66,5 @@ function startMatch({ you, opponent }: Fixture): void {
 // Nothing runs until the clubs have been picked. Reloading the page (Enter at
 // full time) comes back here.
 void chooseFixture().then(startMatch);
+
+keepPlayableOffline();

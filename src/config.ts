@@ -64,9 +64,8 @@ export const MINIMAP = {
 export const SPRINT = {
   /**
    * Top speed while sprinting, in metres per second, for a typical player.
-   * Sprinting evens players out: a slow defender at full tilt is still slower
-   * than a quick forward, but by much less than when they are both running
-   * normally (see ATTRIBUTE_EFFECTS.sprintSpeed).
+   * How much quicker or slower than this a player is depends on their speed
+   * (see ATTRIBUTE_EFFECTS.sprintSpeed).
    */
   speed: 10.2,
   /**
@@ -75,10 +74,14 @@ export const SPRINT = {
    * covering ground, not for tight spaces.
    */
   agility: 0.4,
-  /** Share of sprint speed kept with the ball at their feet: not much more than a normal dribble, */
-  withBall: 0.8,
+  /**
+   * Share of sprint speed kept with the ball at their feet (a good dribbler
+   * keeps nearly all of this, a poor one much less: see
+   * ATTRIBUTE_EFFECTS.dribbleSpeed),
+   */
+  withBall: 1,
   /** and they turn this much less sharply while sprinting with it. */
-  dribbleAgility: 0.5,
+  dribbleAgility: 0.6,
   /** Seconds for an empty bar to refill (for an average player; see ATTRIBUTE_EFFECTS). */
   recoveryTime: 9,
   /** Once empty, the bar must refill this far before sprinting works again. */
@@ -341,13 +344,21 @@ export const THROUGH = {
 
 export const TACKLE = {
   /**
-   * A player on the ball has their body between it and anyone behind them.
-   * A standing tackle from further round than `behindArc` from the way they
-   * are facing can still win it, but it is harder: only this share of the
-   * tackler's tackling counts in the dice contest.
+   * A player on the ball has their body between it and anyone behind them:
+   * further round than `behindArc` from the way they are facing. A standing
+   * tackle from there is an even contest of tackling against dribbling.
    */
-  behindArc: degrees(100),
-  fromBehind: 0.65,
+  behindArc: degrees(135),
+  /**
+   * From the front or side the tackler has the edge: their tackling counts
+   * for this much more.
+   */
+  fromFront: 1.45,
+  /**
+   * Keeping the ball under a standing tackle from the front or side is
+   * hard: only this share of the dribbler's dribbling counts against it.
+   */
+  facingDribbling: 0.4,
   /**
    * A player standing still on the ball (see AI.dawdleTime) is easier to rob:
    * only this share of their dribbling counts in the dice contest.
@@ -358,14 +369,18 @@ export const TACKLE = {
    * time for one touch. Kept shorter than `standingWindow`, so a tackle made
    * the moment they receive it still connects once the touch is over.
    */
-  firstTouchGrace: 0.3,
+  firstTouchGrace: 0.2,
   /** A tackler who loses the dice roll is left flat-footed for this long. */
   missStun: 0.2,
-  /** A standing tackle wins the ball if it is this close during the first `standingWindow` seconds. */
+  /**
+   * A standing tackle is a lunge at the ball: the tackler goes for it flat
+   * out by themselves, and wins it if it comes this close during the first
+   * `standingWindow` seconds.
+   */
   standingReach: 2.5,
-  standingWindow: 0.35,
+  standingWindow: 0.5,
   /** Total time a standing tackle takes, including the recovery after a miss. */
-  standingDuration: 0.4,
+  standingDuration: 0.55,
   /** Pressing shoot this soon after tackle still counts as pressing both together. */
   chordWindow: 0.1,
 
@@ -528,6 +543,12 @@ export const AI = {
   /** and ease off again once this close, so as to arrive under control. */
   pressSprintUntil: 1.5,
   /**
+   * They head for where the player on the ball will be this many seconds
+   * from now, to cut them off. It also commits them: a sharp change of
+   * direction leaves them going the wrong way.
+   */
+  pressLead: 0.3,
+  /**
    * Standing on the ball invites a challenge: once its owner has moved slower
    * than `dawdleSpeed` for `dawdleTime` seconds, the other team sends someone
    * to close them down wherever they are, even if its style is to sit back.
@@ -619,13 +640,13 @@ export const ATTRIBUTE_EFFECTS = {
   /** Speed: multiplies PLAYER.runSpeed. */
   runSpeed: [0.62, 1.15],
   /** Dribbling: speed with the ball as a share of the player's own running speed, */
-  dribbleSpeed: [0.7, 0.97],
+  dribbleSpeed: [0.8, 1],
   /** and how sharply they turn with it, as a multiple of PLAYER.acceleration. */
-  dribbleAgility: [0.45, 1.25],
-  /** Speed again: multiplies SPRINT.speed. A much narrower range than runSpeed. */
-  sprintSpeed: [0.88, 1.08],
+  dribbleAgility: [0.4, 1.8],
+  /** Speed again: multiplies SPRINT.speed. A narrower range than runSpeed, but enough for a quick forward to pull away from a slow defender. */
+  sprintSpeed: [0.6, 1.2],
   /** Physical: seconds of sprinting in a full energy bar, */
-  sprintDuration: [1.5, 4],
+  sprintDuration: [3, 6.5],
   /** and a multiplier on SPRINT.recoveryTime. */
   sprintRecovery: [1.5, 0.6],
   /** Passing: multiplies the speed of a ground pass. */

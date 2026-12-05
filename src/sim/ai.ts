@@ -1,7 +1,7 @@
 import { AI, HALF_LENGTH, KICK, MARKING, PITCH, PLAYER, RESTART, TACKLE, THROUGH } from '../config';
 import { clamp, lerp, type Vec2 } from '../core/math';
 import { planAttack } from './attack';
-import { dribbleSpeedOf, runSpeedOf, sprintSpeedOf } from './attributes';
+import { agilityOf, dribbleAgilityOf, dribbleSpeedOf, runSpeedOf, sprintSpeedOf } from './attributes';
 import { timeToReachBall } from './forecast';
 import { groundKick, lobKick, passSpeedToReach, shotAtGoal } from './kicks';
 import {
@@ -134,9 +134,10 @@ export function planTeam(world: World, team: TeamId): void {
       }
     }
     if (!nearest) break;
+    // Head for where the player on the ball is going, not where they are.
     nearest.job = 'press';
-    nearest.goTo.x = ball.pos.x;
-    nearest.goTo.y = ball.pos.y;
+    nearest.goTo.x = ball.pos.x + ball.owner.vel.x * AI.pressLead;
+    nearest.goTo.y = ball.pos.y + ball.owner.vel.y * AI.pressLead;
 
     // Chasing someone who is getting away: sprint, then ease off on arrival.
     // Someone standing on the ball or coming towards them is closed down at a run.
@@ -320,7 +321,8 @@ export function driveOutfielder(world: World, player: Player, dt: number): void 
   }
   const effort = holdingShape ? AI.jogEffort : 1;
   const speed = player.sprinting ? sprintSpeedOf(player, false) : runSpeedOf(player) * effort;
-  runTowards(player, player.goTo, speed, dt);
+  // The same momentum at sprinting pace as the player you control has.
+  runTowards(player, player.goTo, speed, dt, agilityOf(player));
 
   if (Math.hypot(player.vel.x, player.vel.y) > STANDING_SPEED) faceVelocity(player, dt);
   else facePoint(player, ball.pos, dt);
@@ -436,7 +438,7 @@ function playTheBall(world: World, player: Player, skill: Skill, dt: number): vo
   // Carry it towards goal, drifting in from the wings.
   scratch.x = goalX;
   scratch.y = player.pos.y * 0.5;
-  runTowards(player, scratch, dribbleSpeedOf(player), dt);
+  runTowards(player, scratch, dribbleSpeedOf(player), dt, dribbleAgilityOf(player));
   faceVelocity(player, dt);
 }
 
