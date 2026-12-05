@@ -1,6 +1,7 @@
 import { HALF_LENGTH, REPLAY } from '../config';
 import type { Intent } from '../core/input';
-import { clamp, lerp, type Vec2 } from '../core/math';
+import { clamp, lerp, type Vec2, type Vec3 } from '../core/math';
+import { placeReplayCamera, swingAllowed } from './replayCamera';
 import type { Player, World } from './types';
 
 /**
@@ -11,7 +12,8 @@ import type { Player, World } from './types';
  * game stops simulating and instead puts everyone back through those
  * recorded positions in slow motion. The renderer draws the world as it
  * finds it, only from a different camera: one behind where the shot was
- * struck (see render/shotView.ts).
+ * struck (see render/shotView.ts), or swung round to one side of it if
+ * players would hide the ball from there (see chooseSwing below).
  *
  * The recording is one long array of numbers that is written round and
  * round (a "ring buffer"), so recording never creates anything new to be
@@ -44,6 +46,8 @@ export interface Recorder {
   shotFrom: Vec2;
   /** looking at the goal it went into, whose goal line is at this x. */
   goalX: number;
+  /** How far the camera is swung round the shot, in radians: 0 is straight behind it (see replayCamera.ts). */
+  swing: number;
   /** While a replay is showing: the frames it runs between, and seconds of it shown so far. */
   from: number;
   to: number;
@@ -64,6 +68,7 @@ export function createRecorder(playerCount: number): Recorder {
     goalFrame: 0,
     shotFrom: { x: 0, y: 0 },
     goalX: HALF_LENGTH,
+    swing: 0,
     from: 0,
     to: 0,
     shownFor: 0,
@@ -134,11 +139,78 @@ export function startReplay(world: World): void {
   recorder.from = Math.max(oldest, shownFrom - REPLAY.beforeShot * fps);
   recorder.to = Math.min(last, recorder.goalFrame + REPLAY.after * fps);
   recorder.shownFor = 0;
+  chooseSwing(world);
 
   world.phase = 'replay';
   world.message = '';
   world.charge.kind = null;
   world.passTarget = null;
+}
+
+/**
+ * Picks the camera angle for the replay about to be shown: straight behind
+ * the shot unless one of the swung angles shows clearly more of the ball.
+ */
+function chooseSwing(world: World): void {
+  const recorder = world.recorder;
+  let best = 0;
+  let leastHidden = Infinity;
+  for (const swing of [0, ...REPLAY.swings]) {
+    recorder.swing = swing;
+    if (!swingAllowed(recorder)) continue;
+    const hidden = hiddenShare(world);
+    if (hidden < leastHidden - REPLAY.worthSwingingFor) {
+      best = swing;
+      leastHidden = hidden;
+    }
+  }
+  recorder.swing = best;
+}
+
+const camera: Vec3 = { x: 0, y: 0, z: 0 };
+
+/**
+ * Runs through the replay without showing it, and returns the share of it
+ * (0 to 1) for which a player is between the camera and the ball, with the
+ * camera swung as the recorder says.
+ *
+ * Each player is treated as a post. The ball is hidden when the straight
+ * line from the camera to the ball passes through one.
+ */
+function hiddenShare(world: World): number {
+  const { frames, frameSize, capacity, from, to } = world.recorder;
+  const playerCount = world.players.length;
+  let hidden = 0;
+
+  for (let frame = from; frame <= to; frame++) {
+    const at = (frame % capacity) * frameSize;
+    const ballAt = at + playerCount * PLAYER_FIELDS;
+    const ballX = frames[ballAt];
+    const ballY = frames[ballAt + 1];
+    const ballZ = frames[ballAt + 2];
+    placeReplayCamera(world.recorder, ballX, ballY, camera);
+
+    // The line of sight along the ground, from the camera to the ball.
+    const sightX = ballX - camera.x;
+    const sightY = ballY - camera.y;
+    const sightLength = sightX * sightX + sightY * sightY;
+
+    for (let i = 0; i < playerCount; i++) {
+      const playerX = frames[at + i * PLAYER_FIELDS];
+      const playerY = frames[at + i * PLAYER_FIELDS + 1];
+      // How far along that line the player is: 0 at the camera, 1 at the ball.
+      const along = ((playerX - camera.x) * sightX + (playerY - camera.y) * sightY) / sightLength;
+      if (along <= 0 || along >= 1) continue;
+      // How far to one side of it they are, and how high it passes them.
+      const aside = Math.hypot(camera.x + sightX * along - playerX, camera.y + sightY * along - playerY);
+      const sightHeight = lerp(camera.z, ballZ, along);
+      if (aside < REPLAY.bodyRadius && sightHeight < REPLAY.bodyHeight) {
+        hidden++;
+        break;
+      }
+    }
+  }
+  return hidden / (to - from + 1);
 }
 
 /**

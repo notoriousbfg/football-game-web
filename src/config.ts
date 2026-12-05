@@ -330,11 +330,32 @@ export const KICK = {
 export const THROUGH = {
   /** Pass and lob pressed within this many seconds of each other count as pressed together. */
   chordWindow: 0.1,
-  /** How far beyond the receiver the ball lands, for a tap and for a full charge. */
+  /** How far beyond the receiver the ball is meant to land, for a tap and for a full charge. */
   minAhead: 5,
   maxAhead: 24,
   /** It is never aimed closer than this to the edge of the pitch. */
   edgeMargin: 3,
+  /** How steeply it is chipped: steeper hangs in the air longer, which gives defenders time to get under it. */
+  loft: degrees(40),
+  /**
+   * Hit with backspin, it checks when it lands, keeping only this share of
+   * its forward speed on the first bounce (an ordinary lob keeps
+   * BALL.bounceGrip), so it sits up in the space instead of running on to
+   * the defenders or the keeper.
+   */
+  landingGrip: 0.25,
+  /**
+   * The defending team is caught on its heels: for this many seconds after
+   * a through-ball is played, none of them sets off after it. Raise it to
+   * make through-balls easier for both sides.
+   */
+  caughtOut: 0.5,
+  /**
+   * The landing spot is moved to where the receiver should get there first
+   * (see bestAhead in sim/through.ts): one they would have to themselves for
+   * at least this many seconds, as near as possible to the distance asked for.
+   */
+  safeMargin: 0.3,
   /** It follows the receiver's run if that run gains at least this much ground; otherwise it goes straight up the pitch. */
   runMinGain: 2,
   /**
@@ -344,7 +365,7 @@ export const THROUGH = {
   spotsPerSecond: 2,
   /** plays it no further than this, */
   maxRange: 32,
-  /** and puts it this far ahead of the runner, or to the end of the run if that is nearer. */
+  /** and means to put it this far ahead of the runner, and never beyond the end of the run. */
   computerAhead: 14,
 } as const;
 
@@ -777,7 +798,9 @@ export const CONTROL = {
 
 /**
  * The slow-motion replay shown after a goal (see sim/replay.ts). It is seen
- * from a camera behind where the shot was struck, looking at the goal.
+ * from a camera behind where the shot was struck, looking at the goal. If
+ * players would be in the way of the ball from there, the camera is swung
+ * round to one side instead.
  */
 export const REPLAY = {
   /** How many times a second the action is recorded, and how many seconds are kept. */
@@ -809,6 +832,119 @@ export const REPLAY = {
   fieldOfView: degrees(52),
   /** The ball leaves a fading trail this many seconds long, so the flight of the shot can be followed. */
   trailTime: 0.7,
+
+  /**
+   * Choosing the angle. Before a replay is shown, it is tried out from
+   * straight behind the shot and from each of these swings round it (see
+   * sim/replayCamera.ts), counting how much of it has a player standing
+   * between the camera and the ball. They are tried in this order, so put
+   * the angles you would rather see first.
+   */
+  swings: [degrees(20), degrees(-20), degrees(35), degrees(-35), degrees(50), degrees(-50)],
+  /**
+   * A new angle is only taken if it hides the ball for this much less of the
+   * replay (as a share, 0 to 1) than the best one before it in the list.
+   * Raise it to stay behind the shot more often.
+   */
+  worthSwingingFor: 0.08,
+  /** For that count, a player is a post this tall and this far across from its middle, in metres. */
+  bodyHeight: 1.8,
+  bodyRadius: 0.3,
+  /** A swung camera must not look along the goal line: its line to the goal makes at least this angle with it. */
+  flattestView: degrees(25),
+  /** It must also start with the shot in the picture: no further off centre than this share of half the field of view. */
+  shotWithinView: 0.75,
+} as const;
+
+/**
+ * The career: a manager's club in League Two (see src/career). Player
+ * ratings are on the same 0-100 scale as data/squads.json, where the
+ * Championship averages about 55 and the Premier League about 63.
+ */
+export const CAREER = {
+  /** The year the first season starts in. Real players' ages are worked out from it. */
+  firstYear: 2026,
+  /** Each computer club's players average a rating picked from this range. */
+  clubRating: [40, 50],
+  /** Your own unknown players average this. */
+  yourRating: 44,
+  /** A player's rating differs from their club's average by up to this much either way. */
+  ratingSpread: 6,
+  /** How many real players from data/knownPlayers.json your club starts with: its stars. */
+  knownPlayers: 1,
+  /** The youngest and oldest that unknown players start out. */
+  ages: [17, 34],
+  /**
+   * Age shapes a player. For each year past `peakAge` they have lost this
+   * much speed and stamina, and gained this much vision and passing. Younger
+   * players are the opposite: quicker and fitter, but they read the game less well.
+   */
+  peakAge: 27,
+  paceLostPerYear: 1.6,
+  craftGainedPerYear: 1.2,
+  /**
+   * Potential: how good a player could become. Up to `mostGrowth` rating
+   * points above where a 17-year-old is now, shrinking to nothing by
+   * `grownBy`. Older players are already as good as they will get.
+   */
+  mostGrowth: 26,
+  grownBy: 29,
+  /**
+   * Value, in pounds. A player rated `valueAtRating` is worth `baseValue`,
+   * and each rating point multiplies that by `valuePerPoint`. Half of the
+   * growth a player still has in them counts towards it too.
+   */
+  valueAtRating: 40,
+  baseValue: 40_000,
+  valuePerPoint: 1.18,
+  /** Then age: a player this old or younger is worth the first figure times that, and so on down the list. */
+  valueByAge: [
+    [23, 1.3],
+    [28, 1],
+    [31, 0.6],
+    [34, 0.3],
+    [99, 0.1],
+  ],
+  /**
+   * Training (see career/development.ts). After every round each player
+   * earns training points, and each whole point raises one attribute by
+   * one, until their rating reaches their potential. Eight points make one
+   * rating point. A player of `fastLearnerAge` or younger who played in the
+   * round earns `pointsPerRound`; the rate falls steadily with age to
+   * `slowLearner` times that at `slowLearnerAge` and beyond.
+   */
+  pointsPerRound: 0.7,
+  fastLearnerAge: 20,
+  slowLearnerAge: 30,
+  slowLearner: 0.15,
+  /**
+   * Training one thing only has its limit: no attribute can be trained more
+   * than this far above the player's potential. Once everything on his plan
+   * is there, his training goes into the rest of his game instead.
+   */
+  specialistLimit: 18,
+  /** A player who didn't play in the round learns this much of what he would have. */
+  withoutAMatch: 0.4,
+  /**
+   * Getting old. For each year a player is past `declineFrom`, he loses
+   * this many points of speed or stamina every round: at 34 that is about
+   * four a season. It gets no faster after `steepestDeclineAt`, and neither
+   * score is ever taken below `declineFloor`.
+   */
+  declineFrom: 30,
+  declinePerYearPast: 0.022,
+  steepestDeclineAt: 36,
+  declineFloor: 25,
+
+  /**
+   * Results of matches that aren't played on the pitch. An evenly matched
+   * team scores `goalsPerMatch` on average; each rating point a team is
+   * better by multiplies its goals by `goalsPerRatingPoint` (and divides the
+   * other side's), and the home team's are multiplied by `homeAdvantage`.
+   */
+  goalsPerMatch: 1.3,
+  goalsPerRatingPoint: 1.04,
+  homeAdvantage: 1.12,
 } as const;
 
 export const MATCH = {

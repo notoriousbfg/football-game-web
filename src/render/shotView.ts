@@ -12,7 +12,8 @@ import { PLAYER_SPRITE, type Sprite } from './sprites';
 import { paintGrassTile, paintTreeTile, SURROUND } from './stadium';
 
 /**
- * The goal replay's picture: the same world, seen from behind the shot.
+ * The goal replay's picture: the same world, seen from behind the shot (or
+ * from one side of it, when players would be in the way of the ball).
  *
  * The match view can get away with flat tricks because its camera never
  * turns. This one can face any way, so everything here is described as
@@ -97,9 +98,9 @@ export class ShotView {
 
   draw(world: World): void {
     const { ctx, camera } = this;
-    const { shotFrom, goalX } = world.recorder;
+    const { goalX } = world.recorder;
     const end = Math.sign(goalX);
-    camera.follow(shotFrom.x, shotFrom.y, goalX, world.ball.pos.x, world.ball.pos.y);
+    camera.follow(world.recorder, world.ball.pos.x, world.ball.pos.y);
 
     ctx.fillStyle = COLOURS.backdrop;
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);

@@ -1,4 +1,5 @@
 import { overallOf, passingOf, shootingOf, type SquadPlayer } from '../sim/attributes';
+import { attributeList, compared } from './attributeList';
 import { FORMATIONS, type FormationName } from '../sim/formations';
 import { changeFormation, isBeforeKickOff, substitute, swapPlaces } from '../sim/lineup';
 import { KITS } from './palette';
@@ -151,10 +152,17 @@ export class LineupScreen {
     return row;
   }
 
-  /** Hovering shows a player's full attributes; clicking picks them. */
+  /**
+   * Hovering shows a player's full attributes, or, once someone is picked,
+   * compares the picked player with this one. Clicking picks them.
+   */
   private makePickable(target: HTMLElement, pick: Pick): void {
     if (this.picked && samePick(this.picked, pick)) target.classList.add('picked');
-    target.addEventListener('mouseenter', () => this.showDetail(pick));
+    target.addEventListener('mouseenter', () => {
+      const comparing = this.picked !== null && !samePick(this.picked, pick);
+      if (comparing) this.showDetail(this.picked, pick);
+      else this.showDetail(pick);
+    });
     target.addEventListener('mouseleave', () => this.showDetail(this.picked));
     target.addEventListener('click', () => this.choose(pick));
   }
@@ -181,62 +189,66 @@ export class LineupScreen {
     this.draw();
   }
 
-  /** The panel listing every attribute of one player, sub-attributes included. */
-  private showDetail(pick: Pick | null): void {
+  /**
+   * The panel listing every attribute of one player, sub-attributes included.
+   * With a second player (`against`) it compares the two side by side: the
+   * first on the left, and on each line the better score in green and the
+   * worse in red.
+   */
+  private showDetail(pick: Pick | null, against: Pick | null = null): void {
     if (!pick) {
       this.detail.replaceChildren(
-        element('p', 'hint', 'Click a player, then another, to swap them.'),
+        element('p', 'hint', 'Click a player, then another, to swap them. With one picked, point at another to compare the two.'),
         element('p', 'hint', 'Two on the pitch trade places. One on the pitch and a substitute swaps them: during the match that is a substitution, and the new player comes on fresh.'),
       );
       return;
     }
 
-    const profile = pick.on === 'pitch' ? pick.player.profile : pick.profile;
-    const { attributes: a } = profile;
-    // Three groups, side by side. Within a group: label, score, and whether
-    // it is one part of the attribute above it.
-    const groups: [string, number, boolean?][][] = [
-      [
-        ['SPEED', a.speed],
-        ['PHYSICAL', a.physical],
-        ['TACKLING', a.tackling],
-        ['INTERCEPTIONS', a.interceptions],
-        ['DRIBBLING', a.dribbling],
-        ['VISION', a.vision],
-      ],
-      [
-        ['PASSING', passingOf(a)],
-        ['accuracy', a.passing.accuracy, true],
-        ['power', a.passing.power, true],
-        ['long', a.passing.long, true],
-        ['crossing', a.passing.crossing, true],
-      ],
-      [
-        ['SHOOTING', shootingOf(a)],
-        ['accuracy', a.shooting.accuracy, true],
-        ['power', a.shooting.power, true],
-        ['curve', a.shooting.curve, true],
-      ],
-    ];
-
-    const fitness = pick.on === 'pitch' ? Math.round(pick.player.fitness * 100) : 100;
-    const heading = `${profile.number}  ${profile.name.toUpperCase()}${profile.star ? ' \u2605' : ''}`;
-    const list = element('div', 'scores');
-    for (const lines of groups) {
-      const group = element('div', '');
-      for (const [label, score, part] of lines) {
-        const line = element('div', part ? 'score part' : 'score');
-        line.append(element('span', '', label), element('span', '', String(score)));
-        group.append(line);
-      }
-      list.append(group);
+    const one = describe(pick);
+    if (!against) {
+      this.detail.replaceChildren(
+        element('h3', '', one.heading),
+        element('p', 'summary', `${one.profile.position} · OVERALL ${one.overall} · FIT ${one.fitness}%`),
+        attributeList(one.profile.attributes),
+      );
+      return;
     }
+
+    const other = describe(against);
+    const heading = element('h3', 'versus');
+    heading.append(element('span', '', one.heading), element('span', 'v', 'V'), element('span', '', other.heading));
+    // The same line for each of them, so the numbers sit under their names.
+    const summary = element('p', 'summary versus');
+    const summaryOf = (mine: typeof one, theirs: typeof one) => {
+      const made = element('span', '');
+      made.append(
+        `${mine.profile.position} · OVERALL `,
+        compared(mine.overall, theirs.overall),
+        ' · FIT ',
+        compared(mine.fitness, theirs.fitness),
+        '%',
+      );
+      return made;
+    };
+    summary.append(summaryOf(one, other), element('span', 'v'), summaryOf(other, one));
     this.detail.replaceChildren(
-      element('h3', '', heading),
-      element('p', 'summary', `${profile.position} · OVERALL ${overallOf(a)} · FIT ${fitness}%`),
-      list,
+      heading,
+      summary,
+      attributeList(one.profile.attributes, other.profile.attributes),
+      element('p', 'hint', `On each line the left score is ${one.profile.name}'s and the right is ${other.profile.name}'s.`),
     );
   }
+}
+
+/** What the detail panel says about a pick. Substitutes are always fresh. */
+function describe(pick: Pick): { profile: SquadPlayer; heading: string; overall: number; fitness: number } {
+  const profile = pick.on === 'pitch' ? pick.player.profile : pick.profile;
+  return {
+    profile,
+    heading: `${profile.number}  ${profile.name.toUpperCase()}${profile.star ? ' \u2605' : ''}`,
+    overall: overallOf(profile.attributes),
+    fitness: pick.on === 'pitch' ? Math.round(pick.player.fitness * 100) : 100,
+  };
 }
 
 function samePick(a: Pick, b: Pick): boolean {

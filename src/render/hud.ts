@@ -1,3 +1,4 @@
+import { drawControlsKeyboard } from './controlsKeyboard';
 import { TEAM_IDS, type Goal, type World } from '../sim/types';
 
 /** Milliseconds without mouse movement before the pointer is hidden. */
@@ -28,6 +29,7 @@ export class Hud {
   constructor() {
     const button = document.getElementById('controls-button')!;
     const panel = document.getElementById('controls-panel')!;
+    drawControlsKeyboard(document.getElementById('controls-keyboard')!);
     const toggle = () => {
       panel.hidden = !panel.hidden;
       // Give the keyboard back to the game, or Space would press the button again.

@@ -16,7 +16,7 @@ import {
 import { limitAim } from './restarts';
 import { pressersWanted, shapePosition } from './tactics';
 import { startSlideTackle, startStandingTackle } from './tackle';
-import { playThroughBall, throughSpot } from './through';
+import { bestAhead, playThroughBall, throughSpot } from './through';
 import {
   attackDirection,
   inOwnPenaltyArea,
@@ -88,6 +88,10 @@ export function planTeam(world: World, team: TeamId): void {
       timeToReachBall(ball, runner, sprintSpeedOf(runner, false), state.skill.anticipates, runner.goTo);
       return;
     }
+
+    // A through-ball against them catches a team on its heels: for a moment
+    // nobody sets off after it. (Anyone marking the runner still goes with them.)
+    if (runner && runner.team !== team && ball.looseFor < THROUGH.caughtOut) return;
 
     // Loose ball: whoever can get there first goes for it. The player on the
     // keyboard is left out, so a team-mate always backs the user up.
@@ -612,8 +616,9 @@ function throughToRunner(world: World, player: Player): boolean {
     if (mate.team !== player.team || mate === player || !isRunningForward(world, mate)) continue;
 
     const runLeft = Math.hypot(mate.goTo.x - mate.pos.x, mate.goTo.y - mate.pos.y);
-    const ahead = Math.min(runLeft, THROUGH.computerAhead);
-    if (ahead < THROUGH.minAhead) continue;
+    if (runLeft < THROUGH.minAhead) continue;
+    const furthest = Math.min(runLeft, THROUGH.maxAhead);
+    const ahead = bestAhead(world, player, mate, Math.min(runLeft, THROUGH.computerAhead), furthest);
 
     throughSpot(mate, ahead, scratch);
     const distance = Math.hypot(scratch.x - player.pos.x, scratch.y - player.pos.y);

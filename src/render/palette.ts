@@ -1,5 +1,5 @@
+import type { ClubColours } from '../career/types';
 import kits from '../data/kits.json';
-import type { ClubId } from '../sim/attributes';
 import type { TeamId } from '../sim/types';
 
 /** Every colour used by the renderer. A muted, slightly dusty 16-bit palette. */
@@ -112,8 +112,35 @@ export interface ClubKits {
   keeper: Kit;
 }
 
-/** Each club's home colours live in data/kits.json, under the same names as data/squads.json. */
-export const KITS = kits as Record<ClubId, ClubKits>;
+/**
+ * Each club's home colours, filed under its squad's id. The clubs of
+ * data/squads.json have theirs in data/kits.json, under the same names.
+ * A career's clubs add theirs with addKits before a match.
+ */
+export const KITS: Record<string, ClubKits> = { ...kits };
+
+export function addKits(club: string, clubKits: ClubKits): void {
+  KITS[club] = clubKits;
+}
+
+const KEEPER_GREEN: Kit = { shirt: '#4f9a5c', shorts: '#2f6a3c', socks: '#4f9a5c', trim: '#1e1e22', number: '#f0ece0' };
+const KEEPER_YELLOW: Kit = { shirt: '#d8b23a', shorts: '#1e1e22', socks: '#d8b23a', trim: '#1e1e22', number: '#1e1e22' };
+const LIGHT = '#f0ece0';
+const DARK = '#1e1e22';
+
+/**
+ * Makes up full kits from a club's colours: socks to match the shirt, trim
+ * to match the shorts, numbers in whichever of light and dark shows up
+ * better, and a keeper in green (or yellow, if the shirts are green).
+ */
+export function kitsFrom(colours: ClubColours): ClubKits {
+  const { shirt, stripes, shorts } = colours;
+  const number = colourDistance(shirt, LIGHT) > colourDistance(shirt, DARK) ? LIGHT : DARK;
+  const outfield: Kit = { shirt, shorts, socks: shirt, trim: shorts, number };
+  if (stripes) outfield.stripes = stripes;
+  const keeper = colourDistance(shirt, KEEPER_GREEN.shirt) < KIT_CLASH ? KEEPER_YELLOW : KEEPER_GREEN;
+  return { outfield, keeper };
+}
 
 /** Worn by the away team when its own shirts are too like the home team's. */
 const CHANGE_KITS: Kit[] = [
@@ -130,7 +157,7 @@ const KIT_CLASH = 80;
  * does too unless the shirts clash, in which case it changes into whichever
  * change kit is least like the home shirt.
  */
-export function matchKits(home: ClubId, away: ClubId): Record<TeamId, ClubKits> {
+export function matchKits(home: string, away: string): Record<TeamId, ClubKits> {
   const homeShirt = KITS[home].outfield;
   const awayShirt = KITS[away].outfield;
   if (shirtDistance(homeShirt, awayShirt) >= KIT_CLASH) return { home: KITS[home], away: KITS[away] };

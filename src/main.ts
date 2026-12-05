@@ -1,27 +1,59 @@
 import { GAME_SPEED, SIMULATION_RATE } from './config';
+import { clubIdOf, keepLineUp, squadFor, whoPlayed } from './career/matchDay';
+import { createCareer } from './career/newCareer';
+import { playRound, startNextSeason, yourNextFixture } from './career/season';
+import { loadCareer, saveCareer } from './career/storage';
+import type { Career } from './career/types';
 import { Keyboard } from './core/input';
 import { startLoop } from './core/loop';
 import { keepPlayableOffline } from './core/offline';
+import { CareerScreen } from './render/careerScreen';
+import { showHome } from './render/homeScreen';
 import { Hud } from './render/hud';
 import { LineupScreen } from './render/lineupScreen';
+import { askAboutClub } from './render/newClubScreen';
+import { addKits, kitsFrom } from './render/palette';
 import { Renderer } from './render/renderer';
-import { chooseFixture, type Fixture } from './render/teamSelect';
+import { chooseFixture } from './render/teamSelect';
+import { squadOf, type Squad } from './sim/attributes';
+import { USER_TEAM, type World } from './sim/types';
 import { createWorld, stepWorld } from './sim/world';
 
 /**
- * Wires the three parts of the game together:
+ * Wires the parts of the game together.
+ *
+ * A match is three parts in a line:
  *
  *   input  ->  simulation (sim/)  ->  picture (render/)
  *
  * The simulation knows nothing about the screen or the keyboard, and the
  * renderer never changes the simulation.
+ *
+ * Around the matches is the career (career/): its rules change the saved
+ * career, and its screens (in render/) show it. This file decides which
+ * screen is up, and carries a match's result back into the career.
  */
 
-/** Starts a match between the chosen clubs. */
-function startMatch({ you, opponent }: Fixture): void {
+/**
+ * Set just before the page reloads after a career match, so that it comes
+ * back to the career and not the home screen. Unlike the saved career, this
+ * note is forgotten when the tab is closed.
+ */
+const BACK_TO_CAREER = 'football.backToCareer';
+
+/** Moments in a match that whoever started it may want to hear about. */
+interface MatchEvents {
+  /** The team has been picked and the match is under way. */
+  kickOff?(world: World): void;
+  /** You have left the finished match. */
+  fullTime?(world: World): void;
+}
+
+/** Starts a match. Yours is the squad the keyboard drives. */
+function startMatch(yours: Squad, opponent: Squad, events: MatchEvents = {}): void {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
 
-  const world = createWorld(you, opponent);
+  const world = createWorld(yours, opponent);
   const keyboard = new Keyboard(window);
   const renderer = new Renderer(canvas, world);
   const hud = new Hud();
@@ -30,6 +62,7 @@ function startMatch({ you, opponent }: Fixture): void {
   lineup.toggle();
 
   let paused = false;
+  let kickedOff = false;
 
   startLoop(
     1 / SIMULATION_RATE,
@@ -38,7 +71,12 @@ function startMatch({ you, opponent }: Fixture): void {
       // Keep reading the keyboard while paused so stale key presses don't fire on resume.
       const intent = keyboard.sample();
       // The match also stands still while the line-up screen is open.
-      if (!paused && !lineup.isOpen) stepWorld(world, intent, dt);
+      if (paused || lineup.isOpen) return;
+      if (!kickedOff) {
+        kickedOff = true;
+        events.kickOff?.(world);
+      }
+      stepWorld(world, intent, dt);
     },
     (frameTime) => {
       renderer.render(paused || lineup.isOpen ? 0 : frameTime);
@@ -53,8 +91,11 @@ function startMatch({ you, opponent }: Fixture): void {
     const closes = lineup.isOpen && (event.code === 'Escape' || event.code === 'Enter');
     if (event.code === 'KeyL' || closes) lineup.toggle();
 
-    // At full time, Enter starts again from scratch.
-    if (event.code === 'Enter' && world.phase === 'fullTime') location.reload();
+    // At full time, Enter leaves the match: the result is handed over and the page starts afresh.
+    if (event.code === 'Enter' && world.phase === 'fullTime') {
+      events.fullTime?.(world);
+      location.reload();
+    }
 
     // Browsers only allow fullscreen in response to a key press or click.
     if (event.code === 'KeyF') {
@@ -64,8 +105,76 @@ function startMatch({ you, opponent }: Fixture): void {
   });
 }
 
-// Nothing runs until the clubs have been picked. Reloading the page (Enter at
-// full time) comes back here.
-void chooseFixture().then(startMatch);
+/** The manager's office, for as long as the career is open. */
+function openCareer(career: Career): void {
+  const screen = new CareerScreen({
+    play() {
+      const fixture = yourNextFixture(career);
+      if (!fixture) return;
+      const opponent = fixture.home === career.you ? fixture.away : fixture.home;
+      for (const club of [career.you, opponent]) addKits(clubIdOf(club), kitsFrom(career.clubs[club].colours));
+
+      screen.hide();
+      startMatch(squadFor(career, career.you), squadFor(career, opponent), {
+        // The team you send out is the one you start with next time.
+        kickOff(world) {
+          keepLineUp(career, world, USER_TEAM);
+          saveCareer(career);
+        },
+        fullTime(world) {
+          const { home: yourGoals, away: theirGoals } = world.score;
+          playRound(career, { yourGoals, theirGoals, played: whoPlayed(world, USER_TEAM) });
+          saveCareer(career);
+          sessionStorage.setItem(BACK_TO_CAREER, 'yes');
+        },
+      });
+    },
+    // A change of training plan is already made by the time this is called.
+    save: () => saveCareer(career),
+    skip() {
+      playRound(career);
+      saveCareer(career);
+      screen.show(career);
+    },
+    nextSeason() {
+      startNextSeason(career);
+      saveCareer(career);
+      screen.show(career);
+    },
+    // Reloading the page is the way back to the home screen.
+    leave: () => location.reload(),
+  });
+  screen.show(career);
+}
+
+/** Decides what to show when the page opens. Nothing of a match runs until one is chosen. */
+async function start(): Promise<void> {
+  const saved = loadCareer();
+
+  // Straight back to the career after one of its matches.
+  const fromCareerMatch = sessionStorage.getItem(BACK_TO_CAREER) !== null;
+  sessionStorage.removeItem(BACK_TO_CAREER);
+  if (saved && fromCareerMatch) {
+    openCareer(saved);
+    return;
+  }
+
+  const choice = await showHome(saved);
+  if (choice === 'continueCareer' && saved) {
+    openCareer(saved);
+  } else if (choice === 'newCareer') {
+    const club = await askAboutClub();
+    // Backed out: reloading the page returns to the home screen.
+    if (!club) return location.reload();
+    const career = createCareer(club);
+    saveCareer(career);
+    openCareer(career);
+  } else {
+    const { you, opponent } = await chooseFixture();
+    startMatch(squadOf(you), squadOf(opponent));
+  }
+}
+
+void start();
 
 keepPlayableOffline();

@@ -1,0 +1,20 @@
+[
+  {"name": "Carson", "position": "GK", "born": 1985, "rating": 50, "look": {"skin": "light", "hair": "brown", "hairStyle": "short", "boots": "black"}},
+  {"name": "Forster", "position": "GK", "born": 1988, "rating": 54, "look": {"skin": "light", "hair": "darkBrown", "hairStyle": "short", "boots": "black"}},
+  {"name": "Young", "position": "LB", "born": 1985, "rating": 52, "look": {"skin": "brown", "hair": "black", "hairStyle": "short", "boots": "white"}},
+  {"name": "Clyne", "position": "RB", "born": 1991, "rating": 55, "look": {"skin": "brown", "hair": "black", "hairStyle": "short", "boots": "black"}},
+  {"name": "Sakho", "position": "CB", "born": 1990, "rating": 55, "look": {"skin": "dark", "hair": "black", "hairStyle": "mohawk", "boots": "red"}},
+  {"name": "Smalling", "position": "CB", "born": 1989, "rating": 57, "look": {"skin": "brown", "hair": "black", "hairStyle": "short", "boots": "black"}},
+  {"name": "Dawson", "position": "CB", "born": 1990, "rating": 56, "look": {"skin": "light", "hair": "brown", "hairStyle": "short", "boots": "black"}},
+  {"name": "Milner", "position": "CM", "born": 1986, "rating": 56, "look": {"skin": "light", "hair": "darkBrown", "hairStyle": "short", "boots": "black"}},
+  {"name": "Shelvey", "position": "CM", "born": 1992, "rating": 56, "look": {"skin": "light", "hair": "brown", "hairStyle": "bald", "boots": "white"}},
+  {"name": "Cork", "position": "DM", "born": 1989, "rating": 53, "look": {"skin": "light", "hair": "blond", "hairStyle": "short", "boots": "black"}},
+  {"name": "Alli", "position": "AM", "born": 1996, "rating": 58, "look": {"skin": "tan", "hair": "black", "hairStyle": "short", "boots": "white"}},
+  {"name": "Lingard", "position": "AM", "born": 1992, "rating": 59, "look": {"skin": "tan", "hair": "black", "hairStyle": "short", "boots": "red"}},
+  {"name": "Morrison", "position": "AM", "born": 1993, "rating": 54, "look": {"skin": "tan", "hair": "black", "hairStyle": "short", "boots": "yellow"}},
+  {"name": "Redmond", "position": "LW", "born": 1994, "rating": 55, "look": {"skin": "brown", "hair": "black", "hairStyle": "short", "boots": "orange"}},
+  {"name": "Carroll", "position": "ST", "born": 1989, "rating": 54, "look": {"skin": "light", "hair": "darkBrown", "hairStyle": "long", "boots": "black"}},
+  {"name": "Antonio", "position": "ST", "born": 1990, "rating": 57, "look": {"skin": "brown", "hair": "black", "hairStyle": "short", "boots": "blue"}},
+  {"name": "Rhodes", "position": "ST", "born": 1990, "rating": 52, "look": {"skin": "light", "hair": "brown", "hairStyle": "short", "boots": "white"}},
+  {"name": "Sturridge", "position": "ST", "born": 1989, "rating": 53, "look": {"skin": "brown", "hair": "black", "hairStyle": "short", "boots": "green"}}
+]

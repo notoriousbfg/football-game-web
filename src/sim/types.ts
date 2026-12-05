@@ -1,4 +1,4 @@
-import type { Appearance, Attributes, ClubId, SquadPlayer } from './attributes';
+import type { Appearance, Attributes, SquadPlayer } from './attributes';
 import { HALF_LENGTH, PITCH, type SKILLS } from '../config';
 import type { FormationName, Slot } from './formations';
 import type { Recorder } from './replay';
@@ -93,6 +93,8 @@ export interface Ball {
   lastStriker: Player | null;
   /** Curl: how fast the ball's direction is turning, in radians per second (0 = straight). */
   spin: number;
+  /** Hit with backspin: on its next bounce the ball checks, keeping little of its forward speed (see through.ts). */
+  backspin: boolean;
   /** Seconds during which `lastKicker` cannot gather the ball again. */
   pickupLock: number;
   /** The player a through-ball was played for, until somebody has the ball again (see through.ts). */
@@ -127,8 +129,8 @@ export interface Goal {
 }
 
 export interface TeamState {
-  /** Which club this side is. */
-  club: ClubId;
+  /** Which club this side is: its squad's id. */
+  club: string;
   formationName: FormationName;
   /** Substitutes who can still come on. */
   bench: SquadPlayer[];

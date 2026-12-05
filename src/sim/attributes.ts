@@ -88,13 +88,16 @@ export const LEAGUES = {
 export type League = keyof typeof LEAGUES;
 
 /**
- * One club in data/squads.json. `players` is the starting eleven: the
+ * A club's team for a match. `players` is the starting eleven: the
  * goalkeeper first, then one player for each slot of `formation`, in the
  * order the slots are listed in formations.ts.
+ *
+ * The clubs in data/squads.json are these, and so are the clubs of a career
+ * (see career/matchDay.ts), which is how a career's players get on to the pitch.
  */
 export interface Squad {
-  /** The division they play in: a key of LEAGUES. */
-  league: League;
+  /** A name for the club that no other club has. Its kit is filed under this (see render/palette.ts). */
+  id: string;
   name: string;
   /** Three-letter name for the scoreboard. */
   short: string;
@@ -107,15 +110,21 @@ export interface Squad {
   bench: SquadPlayer[];
 }
 
+/** One club in data/squads.json: a squad, and the division it plays in (a key of LEAGUES). */
+export interface LeagueSquad extends Squad {
+  league: League;
+}
+
 export type ClubId = keyof typeof squads;
 
 /** JSON can't promise that a formation or style name is a real one, so the type is stated here. */
-const SQUADS = squads as Record<ClubId, Squad>;
+const SQUADS = squads as Record<ClubId, Omit<LeagueSquad, 'id'>>;
 
 export const CLUB_IDS = Object.keys(SQUADS) as ClubId[];
 
-export function squadOf(club: ClubId): Squad {
-  return SQUADS[club];
+/** A club from data/squads.json. Its id is the name it is listed under there. */
+export function squadOf(club: ClubId): LeagueSquad {
+  return { ...SQUADS[club], id: club };
 }
 
 /** The whole-number average of a list of scores. */

@@ -36,6 +36,7 @@ export function lobKick(
   angle: number,
   distance: number,
   isCross = false,
+  loft: number = isCross ? KICK.crossAngle : KICK.lobAngle,
 ): void {
   const { passing } = kicker.attributes;
   const roll = rollDie(isCross ? passing.crossing : passing.long);
@@ -44,7 +45,6 @@ export function lobKick(
 
   // Projectile range formula, solved for the launch speed that carries that far.
   const carry = actualDistance * KICK.lobShortfall;
-  const loft = isCross ? KICK.crossAngle : KICK.lobAngle;
   const speed = Math.sqrt((carry * BALL.gravity) / Math.sin(2 * loft));
   const forward = speed * Math.cos(loft);
   const upward = speed * Math.sin(loft);

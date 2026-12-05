@@ -11,7 +11,7 @@ import {
 } from './kicks';
 import { limitAim } from './restarts';
 import { startSlideTackle, startStandingTackle } from './tackle';
-import { playThroughBall } from './through';
+import { bestAhead, playThroughBall } from './through';
 import {
   attackDirection,
   inOwnPenaltyArea,
@@ -284,7 +284,8 @@ function groundPass(world: World, kicker: Player, aim: number, power: number): v
 
 /**
  * A through-ball for the team-mate you are aiming at: the longer the hold,
- * the further ahead of them it goes. With nobody to aim at it is just a pass.
+ * the further ahead of them it is meant to go. It is then put in the nearest
+ * space to that which they can reach before a defender (see bestAhead). With nobody to aim at it is just a pass.
  */
 function throughPass(world: World, kicker: Player, aim: number, power: number): void {
   const receiver = findReceiver(world, kicker, aim, null);
@@ -292,7 +293,8 @@ function throughPass(world: World, kicker: Player, aim: number, power: number): 
     groundPass(world, kicker, aim, power);
     return;
   }
-  playThroughBall(world, kicker, receiver, lerp(THROUGH.minAhead, THROUGH.maxAhead, power));
+  const wanted = lerp(THROUGH.minAhead, THROUGH.maxAhead, power);
+  playThroughBall(world, kicker, receiver, bestAhead(world, kicker, receiver, wanted));
 }
 
 function lobPass(world: World, kicker: Player, aim: number, power: number): void {

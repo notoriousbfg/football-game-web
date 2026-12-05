@@ -1,5 +1,5 @@
 import { interceptReachOf } from './attributes';
-import { AI, BALL, HALF_LENGTH, HALF_WIDTH, KEEPER, KICK, PITCH, PLAYER, RESTART } from '../config';
+import { AI, BALL, HALF_LENGTH, HALF_WIDTH, KEEPER, KICK, PITCH, PLAYER, RESTART, THROUGH } from '../config';
 import { clamp, damp, lerp } from '../core/math';
 import { isOnTheFloor, jumpLiftOf } from './player';
 import {
@@ -48,6 +48,7 @@ export function giveBall(world: World, player: Player): void {
   ball.fromRestart = null;
   ball.isShot = false;
   ball.spin = 0;
+  ball.backspin = false;
   ball.runOnto = null;
   if (isUserTeam(player)) world.controlled = player;
 }
@@ -62,6 +63,7 @@ export function kickBall(ball: Ball, kicker: Player, vx: number, vy: number, vz:
   ball.runOnto = null;
   ball.isShot = false;
   ball.spin = 0;
+  ball.backspin = false;
   ball.vel.x = vx;
   ball.vel.y = vy;
   ball.vel.z = vz;
@@ -87,6 +89,7 @@ export function knockBallLoose(
   ball.justKicked = true;
   ball.isShot = false;
   ball.spin = 0;
+  ball.backspin = false;
   ball.vel.x = Math.cos(angle) * speed;
   ball.vel.y = Math.sin(angle) * speed;
   ball.vel.z = 0;
@@ -139,8 +142,11 @@ export function flyBall(ball: Ball, dt: number): void {
     pos.z = 0;
     if (vel.z < -BALL.minBounceSpeed) {
       vel.z = -vel.z * BALL.bounciness;
-      vel.x *= BALL.bounceGrip;
-      vel.y *= BALL.bounceGrip;
+      // Backspin makes the ball check on its first bounce instead of skidding on.
+      const grip = ball.backspin ? THROUGH.landingGrip : BALL.bounceGrip;
+      ball.backspin = false;
+      vel.x *= grip;
+      vel.y *= grip;
     } else {
       vel.z = 0;
     }
@@ -212,6 +218,7 @@ function parry(ball: Ball, keeper: Player): void {
   ball.runOnto = null;
   ball.isShot = false;
   ball.spin = 0;
+  ball.backspin = false;
 }
 
 function isTouching(ball: Ball, body: Player): boolean {
@@ -255,6 +262,7 @@ function bounceOffBody(ball: Ball, body: Player): void {
   ball.justKicked = true;
   ball.isShot = false;
   ball.spin = 0;
+  ball.backspin = false;
 
   ball.pos.x = body.pos.x + normalX * radius;
   ball.pos.y = body.pos.y + normalY * radius;

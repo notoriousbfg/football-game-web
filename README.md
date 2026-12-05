@@ -123,6 +123,34 @@ computer-controlled players are.
 - **Skill** (`SKILLS` in `src/config.ts`) sets how fast, how alert and how
   accurate a team's computer-controlled players are.
 
+## Career
+
+From the home screen you can start a career, continue the saved one, or just
+play a match between any two clubs.
+
+A career gives you a new club in League Two. You name it and choose its
+colours, formation and style. Its squad is unknown players, made up for that
+career, plus one real star from `src/data/knownPlayers.json`. The other clubs
+are in `src/data/leagueTwo.json`; their players are made up too.
+
+Each round you either play your match on the pitch or skip it for a quick
+result. Either way the rest of the round is decided by dice weighted by how
+good each team is, and the table updates. The team you send out is kept for
+the next match.
+
+Every player has an age, a rating now, a rating they could reach, and a
+value. After each round everyone trains: young players and those who played
+improve fastest, until they reach their potential, and players past 30 lose
+speed and stamina. Click a player in your squad to see their attributes and
+choose what they work on: balanced, fitness, defending, passing or attacking.
+The rules are in `src/career/development.ts` and the numbers behind all of
+this are in `CAREER` in `src/config.ts`.
+
+The career is saved in your browser after every round, on this device only.
+
+Not in the career yet: contracts, morale, board expectations, transfers and
+new players, and promotion to another division.
+
 ## How the code is organised
 
 The game follows the standard loop every engine uses: **read input, update the
@@ -148,16 +176,32 @@ src/
     kicks.ts         the physics of each kind of kick
     match.ts         goals and kick-offs
     replay.ts        records the last few seconds and plays a goal back in slow motion
+    replayCamera.ts  where the replay's camera stands, and which angles are worth trying
     restarts.ts      ball out of play, and taking throw-ins, corners, goal kicks, free kicks
     offside.ts       the offside line and who is beyond it
     header.ts        heading a ball in the air
     attributes.ts    player attributes and what each one changes
     dice.ts          weighted dice rolls for kicks and tackles
     attack.ts        runs off the ball: overlap, come short, decoy, cross, edge of box
+  career/          the manager's career: plain data plus the rules that change it; no drawing
+    types.ts         what a career is made of: clubs, players, fixtures
+    newCareer.ts     starts one: your new club, its squad, and the rest of League Two
+    players.ts       makes a player from position, rating and age; what a player is worth
+    names.ts         surnames for made-up players
+    season.ts        fixture list, quick results for matches nobody plays, league table
+    development.ts   training plans, improvement with age and matches, decline
+    matchDay.ts      hands a career club to the match as a squad
+    storage.ts       saves and loads the career (in the browser, for now)
   render/          turns the world into pixels; never changes it
+    homeScreen.ts    the first screen: new career, continue, or just play a match
+    newClubScreen.ts naming your new club and choosing its colours and set-up
+    careerScreen.ts  the manager's office: table, next match, results, squad
+    dom.ts           small helpers for screens built from page elements
+    attributeList.ts a player's attributes, alone or compared with another's
     camera.ts        the broadcast camera: pitch metres -> canvas pixels
-    shotCamera.ts    the goal replay's camera: stands behind the shot, looking at the goal
+    shotCamera.ts    the goal replay's camera: stands behind the shot (or to one side, if players hide the ball), looking at the goal
     shotView.ts      draws the pitch, goal and players through that camera
+    controlsKeyboard.ts  the keyboard-and-hands drawing in the controls panel
     renderer.ts      per-frame drawing and depth sorting
     stadium.ts       grass, lines, boards and stands
     stands.ts        the shape of the four stands and their roofs, shared by both views

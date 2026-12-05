@@ -33,6 +33,7 @@ const copy: Ball = {
   justKicked: false,
   isShot: false,
   spin: 0,
+  backspin: false,
   fromRestart: null,
 };
 
@@ -44,6 +45,7 @@ export function forecastBall(ball: Ball): void {
   copy.vel.y = ball.vel.y;
   copy.vel.z = ball.vel.z;
   copy.spin = ball.spin;
+  copy.backspin = ball.backspin;
 
   for (let i = 0; i < SAMPLES; i++) {
     flyBall(copy, STEP);

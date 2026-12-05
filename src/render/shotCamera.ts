@@ -1,5 +1,6 @@
 import { REPLAY } from '../config';
-import { clamp, lerp } from '../core/math';
+import type { Vec3 } from '../core/math';
+import { placeReplayCamera, type ReplayShot } from '../sim/replayCamera';
 
 /** A position in the world, in metres: along the pitch, across it, and up. */
 export type Point3 = readonly [x: number, y: number, z: number];
@@ -29,6 +30,7 @@ export class ShotCamera {
   private x = 0;
   private y = 0;
   private z = 0;
+  private readonly spot: Vec3 = { x: 0, y: 0, z: 0 };
   /** The three directions of its point of view: forward, right and up. Each is one metre long. */
   private forward: Point3 = [1, 0, 0];
   private right: Point3 = [0, -1, 0];
@@ -46,37 +48,16 @@ export class ShotCamera {
   }
 
   /**
-   * Stands on the line from the middle of the goal out through the spot the
-   * shot was struck from, and looks at the goal. It starts behind that spot
-   * and then follows the ball in towards the goal, keeping its distance
-   * behind it, until it is as close to the goal as it is allowed to go.
+   * Stands where the replay's camera should be with the ball here (worked
+   * out in sim/replayCamera.ts: behind the shot, or swung round to one side
+   * of it, and following the ball in), and looks at the goal.
    */
-  follow(shotX: number, shotY: number, goalX: number, ballX: number, ballY: number): void {
-    // The direction from the goal out to the shot, along the ground.
-    let outX = shotX - goalX;
-    let outY = shotY;
-    const shotFromGoal = Math.hypot(outX, outY);
-    if (shotFromGoal < 1) {
-      // Struck from on the goal line: just stand straight out from the goal.
-      outX = -Math.sign(goalX);
-      outY = 0;
-    } else {
-      outX /= shotFromGoal;
-      outY /= shotFromGoal;
-    }
-
-    // How far out from the goal the ball is, measured along that line.
-    const ballFromGoal = (ballX - goalX) * outX + ballY * outY;
-    const furthest = shotFromGoal + REPLAY.cameraBehind;
-    const nearest = Math.min(REPLAY.closestToGoal, furthest);
-    const fromGoal = clamp(ballFromGoal + REPLAY.cameraBehind, nearest, furthest);
-
-    // It comes down as it moves in.
-    const closeness = furthest > nearest ? (furthest - fromGoal) / (furthest - nearest) : 1;
-    this.x = goalX + outX * fromGoal;
-    this.y = outY * fromGoal;
-    this.z = lerp(REPLAY.cameraHeight, REPLAY.closeHeight, closeness);
-    this.lookAt(goalX, 0, REPLAY.lookAtHeight);
+  follow(shot: ReplayShot, ballX: number, ballY: number): void {
+    placeReplayCamera(shot, ballX, ballY, this.spot);
+    this.x = this.spot.x;
+    this.y = this.spot.y;
+    this.z = this.spot.z;
+    this.lookAt(shot.goalX, 0, REPLAY.lookAtHeight);
   }
 
   private lookAt(x: number, y: number, z: number): void {

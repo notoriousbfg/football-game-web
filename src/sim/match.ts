@@ -182,6 +182,7 @@ export function setUpKickOff(world: World): void {
   ball.justKicked = false;
   ball.isShot = false;
   ball.spin = 0;
+  ball.backspin = false;
   ball.fromRestart = null;
 
   // The taker stands on the centre spot with the ball, turned to face the

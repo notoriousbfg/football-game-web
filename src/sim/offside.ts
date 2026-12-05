@@ -104,6 +104,7 @@ export function startReview(world: World, offender: Player): void {
   ball.pos.z = snapshot.ball.z;
   ball.vel.x = ball.vel.y = ball.vel.z = 0;
   ball.spin = 0;
+  ball.backspin = false;
 
   snapshot.offender = offender;
   world.review = snapshot;

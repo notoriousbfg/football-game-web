@@ -14,9 +14,7 @@ import {
   sprintDurationOf,
   sprintSpeedOf,
   sprintRecoveryOf,
-  CLUB_IDS,
-  squadOf,
-  type ClubId,
+  type Squad,
 } from './attributes';
 import { FORMATIONS, type Slot } from './formations';
 import { updateHeader, updateHeaderJump } from './header';
@@ -40,16 +38,15 @@ import { TEAM_IDS, type Player, type TeamId, type TeamState, type World } from '
 const STANDING_STILL = { x: 0, y: 0 };
 
 /**
- * Sets up a match. The club you choose plays as the home side, which is the
- * one the keyboard drives. Left to itself the opposition is the first other club.
+ * Sets up a match between two squads. Yours plays as the home side, which is
+ * the one the keyboard drives.
  */
-export function createWorld(userClub: ClubId = CLUB_IDS[0], opponent?: ClubId): World {
+export function createWorld(yours: Squad, opponent: Squad): World {
   const players: Player[] = [];
-  const opposition = opponent ?? CLUB_IDS.find((club) => club !== userClub)!;
-  const clubs: Record<TeamId, ClubId> = { home: userClub, away: opposition };
+  const squads: Record<TeamId, Squad> = { home: yours, away: opponent };
 
   const addPlayer = (team: TeamId, slot: Slot | null, place: number) => {
-    const profile = squadOf(clubs[team]).players[place];
+    const profile = squads[team].players[place];
     const { number: shirtNumber, name, look, attributes, star } = profile;
     players.push({
       id: players.length,
@@ -86,14 +83,14 @@ export function createWorld(userClub: ClubId = CLUB_IDS[0], opponent?: ClubId): 
   };
 
   const createTeam = (team: TeamId): TeamState => {
-    const squad = squadOf(clubs[team]);
+    const squad = squads[team];
     const formation = FORMATIONS[squad.formation];
     // The squad lists the goalkeeper first, then a player for each formation slot in order.
     addPlayer(team, null, 0);
     formation.forEach((slot, index) => addPlayer(team, slot, index + 1));
     const { name, short, bench } = squad;
     return {
-      club: clubs[team],
+      club: squad.id,
       name,
       short,
       formationName: squad.formation,
@@ -131,6 +128,7 @@ export function createWorld(userClub: ClubId = CLUB_IDS[0], opponent?: ClubId): 
       justKicked: false,
       isShot: false,
       spin: 0,
+      backspin: false,
       fromRestart: null,
     },
     controlled: players[0],
