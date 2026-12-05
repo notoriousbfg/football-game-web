@@ -965,8 +965,20 @@ export const REPLAY = {
 export const CAREER = {
   /** The year the first season starts in. Real players' ages are worked out from it. */
   firstYear: 2026,
-  /** Each computer club's players average a rating picked from this range. */
-  clubRating: [40, 50],
+  /**
+   * The divisions a career is played in, lowest first. For each: its name,
+   * the range that each computer club's average player rating is picked
+   * from, and how many clubs go up and come down at the end of a season.
+   * Promotion from one must match relegation from the one above. There are
+   * no play-offs, and nothing below League Two or above League One yet, so
+   * nobody leaves by those ends.
+   */
+  divisions: {
+    leagueTwo: { name: 'League Two', clubRating: [40, 50], promoted: 4, relegated: 0 },
+    leagueOne: { name: 'League One', clubRating: [46, 54], promoted: 0, relegated: 4 },
+  },
+  /** Money the board gives you to spend when you win promotion. */
+  promotionPrize: 150_000,
   /** Your own unknown players average this. */
   yourRating: 44,
   /** A player's rating differs from their club's average by up to this much either way. */

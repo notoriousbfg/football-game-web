@@ -84,6 +84,9 @@ export interface SquadPlayer {
 export const LEAGUES = {
   premier: 'PREMIER LEAGUE',
   championship: 'CHAMPIONSHIP',
+  /** Real clubs, but their players are made up. */
+  leagueOne: 'LEAGUE ONE',
+  leagueTwo: 'LEAGUE TWO',
 } as const;
 export type League = keyof typeof LEAGUES;
 

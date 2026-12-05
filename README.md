@@ -127,12 +127,19 @@ computer-controlled players are.
 ## Career
 
 From the home screen you can start a career, continue the saved one, or just
-play a match between any two clubs.
+play a match between any two clubs from the Premier League down to League
+Two. (The League One and League Two clubs are real; their players are made up.)
 
 A career gives you a new club in League Two. You name it and choose its
 colours, formation and style. Its squad is unknown players, made up for that
 career, plus one real star from `src/data/knownPlayers.json`. The other clubs
 are in `src/data/leagueTwo.json`; their players are made up too.
+
+Finish in the top four and you are promoted to League One (its clubs are in
+`src/data/leagueOne.json`), with some money from the board to spend. Finish
+in the bottom four there and you go back down. The same number of clubs come
+the other way each season. There are no play-offs, and nothing above League
+One or below League Two yet. The rules are in `src/career/season.ts`.
 
 Each round you either play your match on the pitch or skip it for a quick
 result. Either way the rest of the round is decided by dice weighted by how
@@ -158,7 +165,7 @@ You can skip at most three of your matches in a row; then one must be played.
 The career is saved in your browser after every round, on this device only.
 
 Not in the career yet: contracts, morale, board expectations, other clubs
-buying and selling, and promotion to another division.
+buying and selling, play-offs, and the divisions above League One.
 
 ## How the code is organised
 
@@ -194,7 +201,7 @@ src/
     attack.ts        runs off the ball: overlap, come short, decoy, cross, edge of box
   career/          the manager's career: plain data plus the rules that change it; no drawing
     types.ts         what a career is made of: clubs, players, fixtures
-    newCareer.ts     starts one: your new club, its squad, and the rest of League Two
+    newCareer.ts     starts one: your new club, its squad, and the clubs of both divisions
     players.ts       makes a player from position, rating and age; what a player is worth
     names.ts         surnames for made-up players
     season.ts        fixture list, quick results for matches nobody plays, league table

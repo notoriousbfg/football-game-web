@@ -3,7 +3,7 @@ import type { FormationName } from '../sim/formations';
 import type { StyleName } from '../sim/tactics';
 
 /**
- * A career: you are the manager of a new club in League Two.
+ * A career: you are the manager of a new club, starting in League Two.
  *
  * Everything about a career is in one `Career` object made only of plain
  * data (numbers, text, lists), so it can be saved as it is: in the browser
@@ -12,10 +12,17 @@ import type { StyleName } from '../sim/tactics';
  */
 export interface Career {
   /** Which layout of this data the save was written in, so old saves can be recognised. */
-  version: 3;
-  /** Every club in the division. Other parts of the career refer to a club by its place in this list. */
+  version: 4;
+  /** The division you are in. */
+  division: Division;
+  /** Every club in your division. Other parts of the career refer to a club by its place in this list. */
   clubs: CareerClub[];
-  /** Which of them is yours. */
+  /**
+   * The clubs of the other division. Their matches aren't played: they are
+   * here to change places with promoted and relegated clubs (see season.ts).
+   */
+  elsewhere: CareerClub[];
+  /** Which of `clubs` is yours. */
   you: number;
   /** 1 for your first season, 2 for your second, and so on. */
   season: number;
@@ -30,6 +37,9 @@ export interface Career {
   /** Players who can be bought (see transfers.ts). */
   market: CareerPlayer[];
 }
+
+/** A division a career can be played in: a key of CAREER.divisions in config.ts. */
+export type Division = 'leagueTwo' | 'leagueOne';
 
 export interface CareerClub {
   name: string;

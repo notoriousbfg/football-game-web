@@ -2,7 +2,7 @@ import { CAREER } from '../config';
 import { overallOf } from '../sim/attributes';
 import { develop, growOlder } from './development';
 import { refreshMarket } from './transfers';
-import type { Career, CareerClub, CareerPlayer, Fixture } from './types';
+import type { Career, CareerClub, CareerPlayer, Division, Fixture } from './types';
 
 /**
  * A season: the fixture list, the results and the league table.
@@ -99,6 +99,10 @@ export function playRound(career: Career, yourMatch?: YourMatch): void {
     const played = index === career.you && yourMatch ? yourMatch.played : club.squad.slice(0, 11);
     for (const player of club.squad) develop(player, played.includes(player));
   });
+  // The other division's players train too, or its clubs would fall behind.
+  for (const club of career.elsewhere) {
+    club.squad.forEach((player, place) => develop(player, place < 11));
+  }
 }
 
 /** A result for a match nobody plays: the better team, and the one at home, tend to score more. */
@@ -167,12 +171,66 @@ export function tableOf(career: Career): TableRow[] {
   );
 }
 
-/** Starts the next season: everyone is a year older and the fixtures are drawn up afresh. */
+/** How a finished season turned out for a club. */
+export type Outcome = 'promoted' | 'relegated' | 'stayed';
+
+/** What finishing in this place (1 for top) means in a division. */
+export function outcomeOf(division: Division, place: number, clubs: number): Outcome {
+  const { promoted, relegated } = CAREER.divisions[division];
+  if (place <= promoted) return 'promoted';
+  if (place > clubs - relegated) return 'relegated';
+  return 'stayed';
+}
+
+/** The division a club in this one moves to if it is promoted or relegated. */
+export function otherDivision(division: Division): Division {
+  return division === 'leagueTwo' ? 'leagueOne' : 'leagueTwo';
+}
+
+/**
+ * Starts the next season: clubs are promoted and relegated, everyone is a
+ * year older and the fixtures are drawn up afresh. Call once the season is over.
+ */
 export function startNextSeason(career: Career): void {
-  for (const club of career.clubs) {
+  changeDivisions(career);
+  for (const club of [...career.clubs, ...career.elsewhere]) {
     for (const player of club.squad) growOlder(player);
   }
   career.season++;
   career.fixtures = makeFixtures(career.clubs.length);
   career.round = 0;
 }
+
+/**
+ * Promotion and relegation. The clubs that finished in your division's
+ * promotion or relegation places change places with the same number of
+ * clubs from the other division. That division's season wasn't played, so
+ * which of its clubs move is decided by how good they are and some luck.
+ * If your club is one of those moving, you are in the other division now.
+ */
+function changeDivisions(career: Career): void {
+  const yours = career.clubs[career.you];
+  const table = tableOf(career).map((row) => career.clubs[row.club]);
+  const outcomes = table.map((_, index) => outcomeOf(career.division, index + 1, table.length));
+  const leaving = table.filter((_, index) => outcomes[index] !== 'stayed');
+  const goingUp = outcomes.includes('promoted');
+
+  // From the other division: its weakest come down, or its strongest go up.
+  const form = new Map(career.elsewhere.map((club) => [club, ratingOf(club) + Math.random() * FORM_LUCK]));
+  const ranked = [...career.elsewhere].sort((a, b) => form.get(a)! - form.get(b)!);
+  const arriving = goingUp ? ranked.slice(0, leaving.length) : ranked.slice(ranked.length - leaving.length);
+
+  let here = [...career.clubs.filter((club) => !leaving.includes(club)), ...arriving];
+  let there = [...career.elsewhere.filter((club) => !arriving.includes(club)), ...leaving];
+  if (leaving.includes(yours)) {
+    [here, there] = [there, here];
+    career.division = otherDivision(career.division);
+    if (goingUp) career.money += CAREER.promotionPrize;
+  }
+  career.clubs = here;
+  career.elsewhere = there;
+  career.you = here.indexOf(yours);
+}
+
+/** How many rating points luck can be worth to a club in a season nobody played. */
+const FORM_LUCK = 8;

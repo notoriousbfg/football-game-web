@@ -1,7 +1,7 @@
 import { CAREER } from '../config';
 import { learningRateOf, TRAINING } from '../career/development';
 import { valueOf } from '../career/players';
-import { canSkip, ratingOf, tableOf, yourNextFixture } from '../career/season';
+import { canSkip, otherDivision, outcomeOf, ratingOf, tableOf, yourNextFixture } from '../career/season';
 import type { Career, CareerClub, CareerPlayer, TrainingFocus } from '../career/types';
 import { attributeList } from './attributeList';
 import { overallOf } from '../sim/attributes';
@@ -22,10 +22,6 @@ export interface CareerActions {
   leave(): void;
 }
 
-/** Places in the table that mean something, marked with a coloured edge. */
-const PROMOTED = 3;
-const PLAY_OFFS = 7;
-const RELEGATED = 2;
 
 /**
  * The manager's office: the league table, your next match, the last round's
@@ -60,7 +56,7 @@ export class CareerScreen {
 
     this.head.replaceChildren(
       element('h1', '', yours.name.toUpperCase()),
-      element('span', '', `LEAGUE TWO · SEASON ${career.season} · ${ordinal(place)}`),
+      element('span', '', `${CAREER.divisions[career.division].name.toUpperCase()} · SEASON ${career.season} · ${ordinal(place)}`),
       element('span', 'value', `SQUAD VALUE ${money(clubValue)} \u00b7 TO SPEND ${money(career.money)}`),
       button('TRANSFERS', () => {
         this.hide();
@@ -90,17 +86,16 @@ export class CareerScreen {
         String(row.points),
       ]);
       if (row.club === career.you) line.classList.add('yours');
-      if (place <= PROMOTED) line.classList.add('promoted');
-      else if (place <= PLAY_OFFS) line.classList.add('play-offs');
-      else if (place > rows.length - RELEGATED) line.classList.add('relegated');
+      // Places that mean something are marked with a coloured edge.
+      const outcome = outcomeOf(career.division, place, rows.length);
+      if (outcome !== 'stayed') line.classList.add(outcome);
       return line;
     });
+    // The key explains only the marks this division has.
+    const { promoted, relegated } = CAREER.divisions[career.division];
     const key = element('p', 'key');
-    key.append(
-      element('span', 'promoted', 'PROMOTED'),
-      element('span', 'play-offs', 'PLAY-OFFS'),
-      element('span', 'relegated', 'RELEGATED'),
-    );
+    if (promoted > 0) key.append(element('span', 'promoted', 'PROMOTED'));
+    if (relegated > 0) key.append(element('span', 'relegated', 'RELEGATED'));
     this.table.replaceChildren(head, ...lines, key);
   }
 
@@ -111,7 +106,7 @@ export class CareerScreen {
       this.next.replaceChildren(
         element('h2', '', 'SEASON OVER'),
         element('p', 'big', `YOU FINISHED ${ordinal(place)}`),
-        element('p', '', verdictOn(place, career.clubs.length)),
+        element('p', '', verdictOn(career, place)),
         button(`START SEASON ${career.season + 1}`, () => this.actions.nextSeason(), 'go'),
       );
       return;
@@ -248,10 +243,10 @@ function tableRow(cells: string[], className = ''): HTMLElement {
   return row;
 }
 
-function verdictOn(place: number, clubs: number): string {
-  if (place === 1) return 'CHAMPIONS!';
-  if (place <= PROMOTED) return 'A PROMOTION PLACE!';
-  if (place <= PLAY_OFFS) return 'A PLAY-OFF PLACE.';
-  if (place > clubs - RELEGATED) return 'A RELEGATION PLACE.';
-  return 'MID-TABLE.';
+function verdictOn(career: Career, place: number): string {
+  const outcome = outcomeOf(career.division, place, career.clubs.length);
+  const other = CAREER.divisions[otherDivision(career.division)].name.toUpperCase();
+  if (outcome === 'promoted') return `${place === 1 ? 'CHAMPIONS! ' : ''}PROMOTED TO ${other}!`;
+  if (outcome === 'relegated') return `RELEGATED TO ${other}.`;
+  return place === 1 ? 'CHAMPIONS!' : 'MID-TABLE.';
 }

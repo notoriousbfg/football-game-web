@@ -1,5 +1,6 @@
 import { CAREER } from '../config';
 import { overallOf } from '../sim/attributes';
+import { makeClubs } from './newCareer';
 import { makeMarket } from './transfers';
 import type { Career } from './types';
 
@@ -14,7 +15,7 @@ import type { Career } from './types';
  */
 
 const KEY = 'football.career';
-const VERSION = 3;
+const VERSION = 4;
 
 export function saveCareer(career: Career): void {
   localStorage.setItem(KEY, JSON.stringify(career));
@@ -57,6 +58,12 @@ function bringUpToDate(career: Career): void {
     career.skipped = 0;
     career.money = CAREER.startingMoney;
     career.market = makeMarket();
-    career.version = 3;
+    (career.version as number) = 3;
+  }
+  // Version 4 added League One, for promoted clubs to go up to.
+  if ((career.version as number) === 3) {
+    career.division = 'leagueTwo';
+    career.elsewhere = makeClubs('leagueOne');
+    career.version = 4;
   }
 }
