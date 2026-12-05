@@ -937,6 +937,24 @@ export const CAREER = {
   declineFloor: 25,
 
   /**
+   * Transfers (see career/transfers.ts). You start with `startingMoney` to
+   * spend. The market always has `marketSize` players, rated across
+   * `marketRating` with the good ones rarer; after every round
+   * `marketTurnover` of them are replaced by new faces.
+   */
+  startingMoney: 150_000,
+  marketSize: 24,
+  marketRating: [38, 62],
+  marketTurnover: 3,
+  /** You sell a player for his value, and buy one for his value times this. */
+  buyingCosts: 1.15,
+  /** Your squad can't be sold down below the first number or built up beyond the second. */
+  smallestSquad: 14,
+  largestSquad: 24,
+  /** How many of your matches in a row can be skipped for a quick result before you must play one. */
+  skipsInARow: 3,
+
+  /**
    * Results of matches that aren't played on the pitch. An evenly matched
    * team scores `goalsPerMatch` on average; each rating point a team is
    * better by multiplies its goals by `goalsPerRatingPoint` (and divides the

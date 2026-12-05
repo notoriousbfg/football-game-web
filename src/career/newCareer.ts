@@ -8,6 +8,7 @@ import { STYLES, type StyleName } from '../sim/tactics';
 import { NAMES } from './names';
 import { groupOf, makePlayer, pick } from './players';
 import { makeFixtures } from './season';
+import { makeMarket } from './transfers';
 import type { Career, CareerClub, CareerPlayer, ClubColours } from './types';
 
 /** What you decide about your club when you start a career. */
@@ -56,7 +57,17 @@ export function createCareer(choices: ClubChoices): Career {
   ];
   for (const club of clubs) markStars(club.squad);
 
-  return { version: 2, clubs, you: 0, season: 1, fixtures: makeFixtures(clubs.length), round: 0 };
+  return {
+    version: 3,
+    clubs,
+    you: 0,
+    season: 1,
+    fixtures: makeFixtures(clubs.length),
+    round: 0,
+    skipped: 0,
+    money: CAREER.startingMoney,
+    market: makeMarket(),
+  };
 }
 
 /** A squad of unknown players for this formation, whose ratings average about `rating`. */

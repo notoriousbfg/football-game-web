@@ -15,6 +15,7 @@ export class Hud {
   private readonly banner = document.getElementById('banner')!;
   private readonly card = document.getElementById('player-card')!;
   private readonly replayTag = document.getElementById('replay-tag')!;
+  private readonly continueTag = document.getElementById('continue-tag')!;
   private readonly scorers = document.getElementById('scorers')!;
   private readonly scorerLists = {
     home: document.getElementById('scorers-home')!,
@@ -90,6 +91,7 @@ export class Hud {
     }
 
     this.replayTag.hidden = world.phase !== 'replay';
+    this.continueTag.hidden = world.phase !== 'fullTime';
     this.updateScorers(world, paused);
 
     // Who you are controlling: shirt number, name, star, overall rating and fitness.

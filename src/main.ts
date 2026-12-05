@@ -1,7 +1,7 @@
 import { GAME_SPEED, SIMULATION_RATE } from './config';
 import { clubIdOf, keepLineUp, squadFor, whoPlayed } from './career/matchDay';
 import { createCareer } from './career/newCareer';
-import { playRound, startNextSeason, yourNextFixture } from './career/season';
+import { canSkip, playRound, startNextSeason, yourNextFixture } from './career/season';
 import { loadCareer, saveCareer } from './career/storage';
 import type { Career } from './career/types';
 import { Keyboard } from './core/input';
@@ -15,6 +15,7 @@ import { askAboutClub } from './render/newClubScreen';
 import { addKits, kitsFrom } from './render/palette';
 import { Renderer } from './render/renderer';
 import { chooseFixture } from './render/teamSelect';
+import { TransfersScreen } from './render/transfersScreen';
 import { squadOf, type Squad } from './sim/attributes';
 import { USER_TEAM, type World } from './sim/types';
 import { createWorld, stepWorld } from './sim/world';
@@ -35,8 +36,8 @@ import { createWorld, stepWorld } from './sim/world';
  */
 
 /**
- * Set just before the page reloads after a career match, so that it comes
- * back to the career and not the home screen. Unlike the saved career, this
+ * Set when a career match finishes, so that the page comes back to the
+ * career and not the home screen when it next loads. Unlike the saved career, this
  * note is forgotten when the tab is closed.
  */
 const BACK_TO_CAREER = 'football.backToCareer';
@@ -45,7 +46,7 @@ const BACK_TO_CAREER = 'football.backToCareer';
 interface MatchEvents {
   /** The team has been picked and the match is under way. */
   kickOff?(world: World): void;
-  /** You have left the finished match. */
+  /** The final whistle has just gone. */
   fullTime?(world: World): void;
 }
 
@@ -63,6 +64,7 @@ function startMatch(yours: Squad, opponent: Squad, events: MatchEvents = {}): vo
 
   let paused = false;
   let kickedOff = false;
+  let finished = false;
 
   startLoop(
     1 / SIMULATION_RATE,
@@ -77,6 +79,12 @@ function startMatch(yours: Squad, opponent: Squad, events: MatchEvents = {}): vo
         events.kickOff?.(world);
       }
       stepWorld(world, intent, dt);
+      // Told at the whistle, not when you leave: the result must count
+      // however the page is left (Enter, a refresh, or closing the tab).
+      if (!finished && world.phase === 'fullTime') {
+        finished = true;
+        events.fullTime?.(world);
+      }
     },
     (frameTime) => {
       renderer.render(paused || lineup.isOpen ? 0 : frameTime);
@@ -91,11 +99,8 @@ function startMatch(yours: Squad, opponent: Squad, events: MatchEvents = {}): vo
     const closes = lineup.isOpen && (event.code === 'Escape' || event.code === 'Enter');
     if (event.code === 'KeyL' || closes) lineup.toggle();
 
-    // At full time, Enter leaves the match: the result is handed over and the page starts afresh.
-    if (event.code === 'Enter' && world.phase === 'fullTime') {
-      events.fullTime?.(world);
-      location.reload();
-    }
+    // At full time, Enter leaves the match: the page starts afresh.
+    if (event.code === 'Enter' && world.phase === 'fullTime') location.reload();
 
     // Browsers only allow fullscreen in response to a key press or click.
     if (event.code === 'KeyF') {
@@ -131,7 +136,9 @@ function openCareer(career: Career): void {
     },
     // A change of training plan is already made by the time this is called.
     save: () => saveCareer(career),
+    transfers: () => transfers.show(career),
     skip() {
+      if (!canSkip(career)) return;
       playRound(career);
       saveCareer(career);
       screen.show(career);
@@ -143,6 +150,10 @@ function openCareer(career: Career): void {
     },
     // Reloading the page is the way back to the home screen.
     leave: () => location.reload(),
+  });
+  const transfers = new TransfersScreen({
+    save: () => saveCareer(career),
+    back: () => screen.show(career),
   });
   screen.show(career);
 }

@@ -1,4 +1,6 @@
+import { CAREER } from '../config';
 import { overallOf } from '../sim/attributes';
+import { makeMarket } from './transfers';
 import type { Career } from './types';
 
 /**
@@ -12,7 +14,7 @@ import type { Career } from './types';
  */
 
 const KEY = 'football.career';
-const VERSION = 2;
+const VERSION = 3;
 
 export function saveCareer(career: Career): void {
   localStorage.setItem(KEY, JSON.stringify(career));
@@ -48,6 +50,13 @@ function bringUpToDate(career: Career): void {
         player.seasonStart = overallOf(player.attributes);
       }
     }
-    career.version = 2;
+    (career.version as number) = 2;
+  }
+  // Version 3 added transfers, and the count of matches skipped in a row.
+  if ((career.version as number) === 2) {
+    career.skipped = 0;
+    career.money = CAREER.startingMoney;
+    career.market = makeMarket();
+    career.version = 3;
   }
 }

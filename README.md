@@ -146,10 +146,18 @@ choose what they work on: balanced, fitness, defending, passing or attacking.
 The rules are in `src/career/development.ts` and the numbers behind all of
 this are in `CAREER` in `src/config.ts`.
 
+The transfers screen has two tabs. On "your team" you can sell a player for
+his value; on "market" you can buy one for his value plus 15%. You start with
+a little money, so the way to afford better players is to improve the ones
+you have and sell them for more. A few players leave the market and new ones
+arrive after every round. The rules are in `src/career/transfers.ts`.
+
+You can skip at most three of your matches in a row; then one must be played.
+
 The career is saved in your browser after every round, on this device only.
 
-Not in the career yet: contracts, morale, board expectations, transfers and
-new players, and promotion to another division.
+Not in the career yet: contracts, morale, board expectations, other clubs
+buying and selling, and promotion to another division.
 
 ## How the code is organised
 
@@ -190,12 +198,14 @@ src/
     names.ts         surnames for made-up players
     season.ts        fixture list, quick results for matches nobody plays, league table
     development.ts   training plans, improvement with age and matches, decline
+    transfers.ts     the market, and buying and selling players
     matchDay.ts      hands a career club to the match as a squad
     storage.ts       saves and loads the career (in the browser, for now)
   render/          turns the world into pixels; never changes it
     homeScreen.ts    the first screen: new career, continue, or just play a match
     newClubScreen.ts naming your new club and choosing its colours and set-up
     careerScreen.ts  the manager's office: table, next match, results, squad
+    transfersScreen.ts  transfers: tabs for your team (sell) and the market (buy)
     dom.ts           small helpers for screens built from page elements
     attributeList.ts a player's attributes, alone or compared with another's
     camera.ts        the broadcast camera: pitch metres -> canvas pixels

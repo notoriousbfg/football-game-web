@@ -1,7 +1,7 @@
 import { CAREER } from '../config';
 import { learningRateOf, TRAINING } from '../career/development';
 import { valueOf } from '../career/players';
-import { ratingOf, tableOf, yourNextFixture } from '../career/season';
+import { canSkip, ratingOf, tableOf, yourNextFixture } from '../career/season';
 import type { Career, CareerClub, CareerPlayer, TrainingFocus } from '../career/types';
 import { attributeList } from './attributeList';
 import { overallOf } from '../sim/attributes';
@@ -14,6 +14,8 @@ export interface CareerActions {
   /** Skip your next match: it gets a result like everyone else's. */
   skip(): void;
   nextSeason(): void;
+  /** Open the transfers screen. */
+  transfers(): void;
   /** Something about the career was changed on this screen and needs saving. */
   save(): void;
   /** Back to the home screen. */
@@ -59,7 +61,11 @@ export class CareerScreen {
     this.head.replaceChildren(
       element('h1', '', yours.name.toUpperCase()),
       element('span', '', `LEAGUE TWO · SEASON ${career.season} · ${ordinal(place)}`),
-      element('span', 'value', `SQUAD VALUE ${money(clubValue)}`),
+      element('span', 'value', `SQUAD VALUE ${money(clubValue)} \u00b7 TO SPEND ${money(career.money)}`),
+      button('TRANSFERS', () => {
+        this.hide();
+        this.actions.transfers();
+      }),
       button('MENU', () => this.actions.leave()),
     );
 
@@ -115,10 +121,12 @@ export class CareerScreen {
     const yours = career.clubs[career.you];
     const opponent = career.clubs[atHome ? fixture.away : fixture.home];
     const buttons = element('div', 'buttons');
-    buttons.append(
-      button('PLAY MATCH', () => this.actions.play(), 'go'),
-      button('SKIP (QUICK RESULT)', () => this.actions.skip()),
-    );
+    // Only so many matches in a row can be skipped: then one has to be played.
+    const skipsLeft = CAREER.skipsInARow - career.skipped;
+    const skip = button(`SKIP (QUICK RESULT) \u00b7 ${skipsLeft} LEFT`, () => this.actions.skip());
+    skip.disabled = !canSkip(career);
+    if (skip.disabled) skip.textContent = `PLAY THIS ONE: ${CAREER.skipsInARow} SKIPPED IN A ROW`;
+    buttons.append(button('PLAY MATCH', () => this.actions.play(), 'go'), skip);
     this.next.replaceChildren(
       element('h2', '', `MATCH ${career.round + 1} OF ${career.fixtures.length} · ${atHome ? 'HOME' : 'AWAY'}`),
       element('p', 'big', `${yours.short} ${ratingOf(yours)}  V  ${ratingOf(opponent)} ${opponent.short}`),

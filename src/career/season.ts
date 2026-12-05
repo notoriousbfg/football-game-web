@@ -1,6 +1,7 @@
 import { CAREER } from '../config';
 import { overallOf } from '../sim/attributes';
 import { develop, growOlder } from './development';
+import { refreshMarket } from './transfers';
 import type { Career, CareerClub, CareerPlayer, Fixture } from './types';
 
 /**
@@ -60,6 +61,11 @@ export function ratingOf(club: CareerClub): number {
   return Math.round(starters.reduce((sum, player) => sum + overallOf(player.attributes), 0) / starters.length);
 }
 
+/** May your next match be skipped for a quick result? Only so many in a row: then one has to be played. */
+export function canSkip(career: Career): boolean {
+  return career.skipped < CAREER.skipsInARow;
+}
+
 /** What happened in your own match, if you played it on the pitch. */
 export interface YourMatch {
   yourGoals: number;
@@ -70,7 +76,8 @@ export interface YourMatch {
 
 /**
  * Plays the next round. Pass what happened in your own match if you played
- * it on the pitch; leave it out and your match is decided by the dice too.
+ * it on the pitch; leave it out and your match is decided by the dice too
+ * (check canSkip first).
  * Afterwards every player in the division has trained (see development.ts).
  */
 export function playRound(career: Career, yourMatch?: YourMatch): void {
@@ -84,6 +91,8 @@ export function playRound(career: Career, yourMatch?: YourMatch): void {
     }
   }
   career.round++;
+  career.skipped = yourMatch ? 0 : career.skipped + 1;
+  refreshMarket(career);
 
   career.clubs.forEach((club, index) => {
     // In a match nobody watched, the starting eleven are taken to have played.

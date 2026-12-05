@@ -12,7 +12,7 @@ import type { StyleName } from '../sim/tactics';
  */
 export interface Career {
   /** Which layout of this data the save was written in, so old saves can be recognised. */
-  version: 2;
+  version: 3;
   /** Every club in the division. Other parts of the career refer to a club by its place in this list. */
   clubs: CareerClub[];
   /** Which of them is yours. */
@@ -23,6 +23,12 @@ export interface Career {
   fixtures: Fixture[][];
   /** The round to be played next. Equal to the number of rounds once the season is over. */
   round: number;
+  /** How many of your matches in a row have been skipped for a quick result (see CAREER.skipsInARow). */
+  skipped: number;
+  /** Pounds you have to spend on players. */
+  money: number;
+  /** Players who can be bought (see transfers.ts). */
+  market: CareerPlayer[];
 }
 
 export interface CareerClub {
