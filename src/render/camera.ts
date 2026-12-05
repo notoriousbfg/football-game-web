@@ -37,10 +37,13 @@ export class Camera {
     const halfViewX = this.width / 2 / VIEW.pixelsPerMetre;
     const halfViewY = this.height / 2 / (VIEW.pixelsPerMetre * sinTilt);
     const limitX = Math.max(0, HALF_LENGTH + PITCH.runoff + 8 - halfViewX);
-    const limitY = Math.max(0, HALF_WIDTH + PITCH.runoff + 6 - halfViewY);
+    const edgeY = HALF_WIDTH + PITCH.runoff;
+    // It shows more beyond the far touchline, where the stand is, than beyond the near one.
+    const limitFar = Math.max(0, edgeY + VIEW.showBeyondFarSide - halfViewY);
+    const limitNear = Math.max(0, edgeY + VIEW.showBeyondNearSide - halfViewY);
 
     const targetX = clamp(ball.pos.x + ball.vel.x * VIEW.cameraLead, -limitX, limitX);
-    const targetY = clamp(ball.pos.y + ball.vel.y * VIEW.cameraLead, -limitY, limitY);
+    const targetY = clamp(ball.pos.y + ball.vel.y * VIEW.cameraLead, -limitNear, limitFar);
 
     // A huge frame time means "jump straight there".
     this.focusX = damp(this.focusX, targetX, VIEW.cameraStiffness, frameTime);

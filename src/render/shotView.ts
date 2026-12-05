@@ -1,13 +1,15 @@
 import { HALF_LENGTH, HALF_WIDTH, PITCH, REPLAY, VIEW } from '../config';
 import { jumpLiftOf } from '../sim/player';
 import type { Player, World } from '../sim/types';
+import type { Crowd, Projector } from './crowd';
 import { createMarkings } from './markings';
 import { BOARDS, COLOURS } from './palette';
 import type { Context } from './pixels';
 import { between, ShotCamera, type OnScreen, type Point3 } from './shotCamera';
+import { STANDS, TREE_LINE, type Panel } from './stands';
 import type { NetRipple } from './netRipple';
 import { PLAYER_SPRITE, type Sprite } from './sprites';
-import { paintCrowdTile, paintGrassTile, SURROUND } from './stadium';
+import { paintGrassTile, paintTreeTile, SURROUND } from './stadium';
 
 /**
  * The goal replay's picture: the same world, seen from behind the shot.
@@ -34,8 +36,6 @@ const FRAME_WIDTH = 0.13;
 /** Half the width of the shadow under a player and under the ball, in metres. */
 const PLAYER_SHADOW = 0.6;
 const BALL_SHADOW = 0.16;
-/** The stands in this view have a second, steeper tier, this much higher and further back than the first. */
-const UPPER_TIER = { rise: 16, depth: 12 } as const;
 /**
  * Players are painted small for the match view, where it helps the pitch
  * feel big: about a metre tall beside a 2.44 metre goal. Seen from behind
@@ -43,6 +43,8 @@ const UPPER_TIER = { rise: 16, depth: 12 } as const;
  * makes them life-size against the goal.
  */
 const PLAYER_SIZE = 1.7;
+/** Lettering on the boards: its height as a share of the board's, and the size it is written at before scaling. */
+const BOARD_TEXT = { height: 0.55, fontSize: 40 } as const;
 /** Thickness of the ball's trail, in metres. */
 const TRAIL_WIDTH = 0.1;
 
@@ -55,12 +57,12 @@ interface Upright {
 export class ShotView {
   private readonly camera = new ShotCamera();
   private readonly markings = createMarkings();
-  private readonly crowdTile = paintCrowdTile();
   private readonly grassTiles = [
     paintGrassTile(COLOURS.grassLight, COLOURS.grassMid),
     paintGrassTile(COLOURS.grassMid, COLOURS.grassDark),
   ];
-  private crowd: CanvasPattern | null = null;
+  private readonly treeTile = paintTreeTile();
+  private trees: CanvasPattern | null = null;
   private grass: CanvasPattern[] | null = null;
   private readonly uprights: Upright[] = [];
   /** Reused for every point looked up, so drawing a frame creates nothing new. */
@@ -70,11 +72,21 @@ export class ShotView {
   /** Where the ball has just been, oldest first, and how far into the replay each was noted. */
   private readonly trail: { at: Point3; time: number }[] = [];
 
+  /** Where a point in the world is on this camera's screen, for the crowd. */
+  private readonly project: Projector = ([x, y, z], out) => {
+    if (!this.camera.project(x, y, z, this.spot)) return false;
+    out.x = this.spot.x;
+    out.y = this.spot.y;
+    return true;
+  };
+
   constructor(
     private readonly ctx: Context,
     private readonly ballSprite: Sprite,
     /** Bends the netting when the ball has just hit it. */
     private readonly netRipple: NetRipple,
+    /** The seats and supporters. */
+    private readonly crowd: Crowd,
     /** The picture of a player, given how far they face away from the camera and to the right of the picture. */
     private readonly spriteOf: (player: Player, away: number, right: number) => Sprite,
   ) {}
@@ -119,52 +131,37 @@ export class ShotView {
     for (const upright of uprights) upright.draw();
   }
 
-  /** The banked seating round all four sides, as one sloping panel per side. */
+  /** The ground outside the pitch, the trees, and the four stands, furthest first (see stands.ts). */
   private drawStands(): void {
-    const { ctx } = this;
-    this.crowd ??= ctx.createPattern(this.crowdTile, 'repeat')!;
-    const low = SURROUND.boardHeight;
-    const high = SURROUND.standHeight;
-    const out = SURROUND.standDepth;
+    const { ctx, camera } = this;
+    this.trees ??= ctx.createPattern(this.treeTile, 'repeat')!;
 
-    for (const side of [-1, 1]) {
-      // Behind each goal, then along each touchline.
-      this.fill(
-        [
-          [side * EDGE_X, -EDGE_Y - out, low],
-          [side * EDGE_X, EDGE_Y + out, low],
-          [side * (EDGE_X + out), EDGE_Y + out, high],
-          [side * (EDGE_X + out), -EDGE_Y - out, high],
-        ],
-        this.crowd,
-      );
-      this.fill(
-        [
-          [side * (EDGE_X + out), -EDGE_Y - out, high],
-          [side * (EDGE_X + out), EDGE_Y + out, high],
-          [side * (EDGE_X + out + UPPER_TIER.depth), EDGE_Y + out, high + UPPER_TIER.rise],
-          [side * (EDGE_X + out + UPPER_TIER.depth), -EDGE_Y - out, high + UPPER_TIER.rise],
-        ],
-        this.crowd,
-      );
-      this.fill(
-        [
-          [-EDGE_X, side * EDGE_Y, low],
-          [EDGE_X, side * EDGE_Y, low],
-          [EDGE_X, side * (EDGE_Y + out), high],
-          [-EDGE_X, side * (EDGE_Y + out), high],
-        ],
-        this.crowd,
-      );
-      this.fill(
-        [
-          [-EDGE_X - out, side * (EDGE_Y + out), high],
-          [EDGE_X + out, side * (EDGE_Y + out), high],
-          [EDGE_X + out, side * (EDGE_Y + out + UPPER_TIER.depth), high + UPPER_TIER.rise],
-          [-EDGE_X - out, side * (EDGE_Y + out + UPPER_TIER.depth), high + UPPER_TIER.rise],
-        ],
-        this.crowd,
-      );
+    const far = 200;
+    this.fill([[-far, -far, 0], [far, -far, 0], [far, far, 0], [-far, far, 0]], COLOURS.outside);
+    for (const panel of TREE_LINE) this.fill(panel.corners, this.trees);
+
+    const stands = [...STANDS].sort((a, b) => camera.depthOf(...b.centre) - camera.depthOf(...a.centre));
+    for (const stand of stands) {
+      for (const panel of stand.panels) {
+        this.fill(panel.corners, this.paintFor(panel));
+        if (panel.surface === 'seats') this.crowd.draw(ctx, stand, this.project);
+      }
+    }
+  }
+
+  private paintFor(panel: Panel): string | CanvasPattern {
+    switch (panel.surface) {
+      case 'seats':
+        return COLOURS.stand;
+      case 'trees':
+        return this.trees!;
+      case 'roof':
+        // This camera is down on the pitch, looking up at the roofs.
+        return COLOURS.roofUnderside;
+      case 'fascia':
+        return COLOURS.roofFascia;
+      case 'wall':
+        return COLOURS.standWall;
     }
   }
 
@@ -194,7 +191,6 @@ export class ShotView {
 
   /** The advertising boards: lettered behind the goal being attacked, plain colours down the sides. */
   private drawBoards(end: number): void {
-    const { ctx, camera, spot } = this;
     const top = SURROUND.boardHeight;
     const length = SURROUND.boardLength;
 
@@ -206,15 +202,7 @@ export class ShotView {
       const x = end * EDGE_X;
       this.fill([[x, y0, 0], [x, y1, 0], [x, y1, top], [x, y0, top]], board.colour);
 
-      // Lettering, if the board is big enough on screen to read.
-      if (!camera.project(x, (y0 + y1) / 2, top / 2, spot)) continue;
-      const size = Math.floor(spot.pixelsPerMetre * top * 0.55);
-      if (size < 6) continue;
-      ctx.font = `bold ${size}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'textColour' in board ? board.textColour : COLOURS.boardText;
-      ctx.fillText(board.text, spot.x, spot.y);
+      this.drawBoardText(board, x, (y0 + y1) / 2, end);
     }
 
     const sideCount = Math.ceil((EDGE_X * 2) / length);
@@ -226,6 +214,41 @@ export class ShotView {
         this.fill([[x0, y, 0], [x1, y, 0], [x1, y, top], [x0, y, top]], BOARDS[(i + 3) % BOARDS.length].colour);
       }
     }
+  }
+
+  /**
+   * The lettering on a board behind the goal, centred on the board at `x, y`.
+   * The camera rarely faces a board squarely, so the text is slanted and
+   * squeezed to lie flat on it: the canvas is given the board's own two
+   * directions on screen (along it, and up it) to write in.
+   */
+  private drawBoardText(board: (typeof BOARDS)[number], x: number, y: number, end: number): void {
+    const { ctx, camera, spot } = this;
+    const middle = SURROUND.boardHeight / 2;
+    if (!camera.project(x, y, middle, spot)) return;
+    const centreX = spot.x;
+    const centreY = spot.y;
+    // Too small on screen to read.
+    if (spot.pixelsPerMetre * SURROUND.boardHeight * BOARD_TEXT.height < 6) return;
+
+    // A metre along the board (the way the text reads, seen from the pitch) and a metre up it.
+    if (!camera.project(x, y - end, middle, spot)) return;
+    const alongX = spot.x - centreX;
+    const alongY = spot.y - centreY;
+    if (!camera.project(x, y, middle + 1, spot)) return;
+    const upX = spot.x - centreX;
+    const upY = spot.y - centreY;
+
+    // Written at a fixed size and scaled, so small text keeps its shape.
+    const scale = (SURROUND.boardHeight * BOARD_TEXT.height) / BOARD_TEXT.fontSize;
+    ctx.save();
+    ctx.transform(alongX * scale, alongY * scale, -upX * scale, -upY * scale, centreX, centreY);
+    ctx.font = `bold ${BOARD_TEXT.fontSize}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'textColour' in board ? board.textColour : COLOURS.boardText;
+    ctx.fillText(board.text, 0, 0);
+    ctx.restore();
   }
 
   /** A soft dark oval on the grass, flatter the lower the camera's angle on it. */

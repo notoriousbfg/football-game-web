@@ -1,12 +1,15 @@
 import { HALF_LENGTH, HALF_WIDTH, PITCH } from '../config';
 import { seededRandom } from '../core/math';
 import type { Camera } from './camera';
+import type { Crowd, Projector } from './crowd';
 import { createMarkings } from './markings';
 import { BOARDS, COLOURS } from './palette';
 import { createCanvas, plotLine, type Context } from './pixels';
+import { STANDS, TREE_LINE, type Panel, type Point3 } from './stands';
 
 /**
- * Everything that never moves: grass, markings, boards and stands.
+ * Everything that never moves: grass, markings, boards and stands (whose
+ * shapes are in stands.ts).
  *
  * With a perspective camera the pitch changes shape on screen as the camera
  * slides, so it is redrawn every frame. That is cheap because it is only a
@@ -18,8 +21,6 @@ export const SURROUND = {
   trackWidth: 3,
   boardHeight: 1,
   boardLength: 10,
-  standDepth: 14,
-  standHeight: 7,
   stripes: 20,
   bands: 12,
   lineThickness: 3,
@@ -29,47 +30,71 @@ export const SURROUND = {
 const EDGE_X = HALF_LENGTH + PITCH.runoff;
 const EDGE_Y = HALF_WIDTH + PITCH.runoff;
 
-type Point3 = readonly [x: number, y: number, z: number];
-
-/** The banked seating: one shape wrapping the far touchline and both ends. */
-const STAND: readonly Point3[] = [
-  [-EDGE_X, -EDGE_Y, SURROUND.boardHeight],
-  [-EDGE_X, EDGE_Y, SURROUND.boardHeight],
-  [EDGE_X, EDGE_Y, SURROUND.boardHeight],
-  [EDGE_X, -EDGE_Y, SURROUND.boardHeight],
-  [EDGE_X + SURROUND.standDepth, -EDGE_Y, SURROUND.standHeight],
-  [EDGE_X + SURROUND.standDepth, EDGE_Y + SURROUND.standDepth, SURROUND.standHeight],
-  [-EDGE_X - SURROUND.standDepth, EDGE_Y + SURROUND.standDepth, SURROUND.standHeight],
-  [-EDGE_X - SURROUND.standDepth, -EDGE_Y, SURROUND.standHeight],
-];
-
 export class Stadium {
   private readonly markings = createMarkings();
   private readonly boards = paintBoardStrip();
-  private readonly crowdTile = paintCrowdTile();
-  private crowd: CanvasPattern | null = null;
+  private readonly treeTile = paintTreeTile();
+  private trees: CanvasPattern | null = null;
   /** The two alternating mown stripes, each a dithered blend of two greens. */
   private readonly stripeTiles = [
     paintGrassTile(COLOURS.grassLight, COLOURS.grassMid),
     paintGrassTile(COLOURS.grassMid, COLOURS.grassDark),
   ];
   private stripes: CanvasPattern[] | null = null;
-  private readonly crowdShift = new DOMMatrix();
+  private readonly textureShift = new DOMMatrix();
+
+  /** Where a point in the world is on this camera's screen, for the crowd. */
+  private camera: Camera | null = null;
+  private readonly project: Projector = ([x, y, z], out) => {
+    out.x = this.camera!.screenX(x, y, z);
+    out.y = this.camera!.screenY(x, y, z);
+    return true;
+  };
+
+  constructor(private readonly crowd: Crowd) {}
 
   draw(ctx: Context, camera: Camera): void {
-    this.drawStand(ctx, camera);
+    this.camera = camera;
+    this.drawStands(ctx, camera);
     this.drawGrass(ctx, camera);
     this.drawMarkings(ctx, camera);
     this.drawBoards(ctx, camera);
   }
 
-  private drawStand(ctx: Context, camera: Camera): void {
-    this.crowd ??= ctx.createPattern(this.crowdTile, 'repeat')!;
-    // Slide the crowd texture with the camera so it stays attached to the stand.
-    this.crowdShift.e = Math.round(camera.screenX(0, EDGE_Y));
-    this.crowdShift.f = Math.round(camera.screenY(0, EDGE_Y));
-    this.crowd.setTransform(this.crowdShift);
-    fillShape(ctx, camera, STAND, this.crowd);
+  /** The trees, then the three stands this camera can see: the far one and the two ends. */
+  private drawStands(ctx: Context, camera: Camera): void {
+    this.trees ??= ctx.createPattern(this.treeTile, 'repeat')!;
+    // Slide the texture with the camera so it stays attached to the trees.
+    this.textureShift.e = Math.round(camera.screenX(0, EDGE_Y));
+    this.textureShift.f = Math.round(camera.screenY(0, EDGE_Y));
+    this.trees.setTransform(this.textureShift);
+
+    ctx.fillStyle = COLOURS.outside;
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    for (const panel of TREE_LINE) fillShape(ctx, camera, panel.corners, this.trees);
+    for (const stand of STANDS) {
+      // The camera looks out from where the near stand would be.
+      if (stand.side === 'near') continue;
+      for (const panel of stand.panels) {
+        fillShape(ctx, camera, panel.corners, this.paintFor(panel));
+        if (panel.surface === 'seats') this.crowd.draw(ctx, stand, this.project);
+      }
+    }
+  }
+
+  private paintFor(panel: Panel): string | CanvasPattern {
+    switch (panel.surface) {
+      case 'seats':
+        return COLOURS.stand;
+      case 'trees':
+        return this.trees!;
+      case 'roof':
+        return COLOURS.roofTop;
+      case 'fascia':
+        return COLOURS.roofFascia;
+      case 'wall':
+        return COLOURS.standWall;
+    }
   }
 
   private drawGrass(ctx: Context, camera: Camera): void {
@@ -208,24 +233,15 @@ function paintBoardStrip(): HTMLCanvasElement {
   return canvas;
 }
 
-/** A small repeating tile of tiny spectators in rows. */
-export function paintCrowdTile(): HTMLCanvasElement {
-  const size = 48;
+/** A small repeating tile of leaves, for the trees beyond the ground. */
+export function paintTreeTile(): HTMLCanvasElement {
+  const size = 32;
   const [canvas, ctx] = createCanvas(size, size);
-  const random = seededRandom(1994);
+  const random = seededRandom(1910);
 
-  ctx.fillStyle = COLOURS.stand;
+  ctx.fillStyle = COLOURS.trees;
   ctx.fillRect(0, 0, size, size);
-
-  for (let row = 0; row < size / 3; row++) {
-    const y = row * 3;
-    for (let x = (row % 2) * 2; x < size; x += 3) {
-      if (random() < 0.4) continue;
-      ctx.fillStyle = COLOURS.crowd[Math.floor(random() * COLOURS.crowd.length)];
-      ctx.fillRect(x, y, 2, 2);
-    }
-    ctx.fillStyle = COLOURS.standStep;
-    ctx.fillRect(0, y + 2, size, 1);
-  }
+  ctx.fillStyle = COLOURS.treesLight;
+  for (let i = 0; i < 70; i++) ctx.fillRect(Math.floor(random() * size), Math.floor(random() * size), 2, 1);
   return canvas;
 }

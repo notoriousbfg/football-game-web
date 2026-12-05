@@ -128,10 +128,10 @@ function handleTackleButtons(world: World, player: Player, intent: Intent): void
   const opponentHasBall = owner !== null && owner.team !== player.team;
 
   if (player.action === 'none' && intent.tackle) {
-    if (intent.lob) startSlideTackle(player, intent.move);
+    if (intent.lob) startSlideTackle(player, world.ball);
     else if (opponentHasBall) startStandingTackle(player);
   } else if (player.action === 'standingTackle' && player.actionTime < TACKLE.chordWindow && intent.lob) {
-    startSlideTackle(player, intent.move);
+    startSlideTackle(player, world.ball);
   }
 }
 

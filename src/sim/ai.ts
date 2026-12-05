@@ -111,22 +111,27 @@ export function planTeam(world: World, team: TeamId): void {
     return;
   }
 
-  // An opponent has it: the nearest few close them down. The user's player
+  // An opponent has it: the nearest player closes them down, and a second
+  // (if the team's style asks for one) covers behind. The user's player
   // counts as one of them if they are among the nearest.
   if (isHoldingInHands(ball)) return;
   trackBack(world, team);
-  const wanted = pressersWanted(team, state, ball);
+  const wanted = Math.min(pressersWanted(team, state, ball), AI.maxPressers);
+  const direction = attackDirection(team);
   for (let i = 0; i < wanted; i++) {
+    const covering = i > 0;
     let nearest: Player | null = null;
     let nearestDistance = Infinity;
     for (const player of players) {
       if (player.team !== team || !player.slot || player.job === 'press') continue;
+      const behindTheBall = (player.pos.x - ball.pos.x) * direction > 1;
+      // Only one player chases. Cover has to come from the goal side of the ball.
+      if (covering && behindTheBall) continue;
       // Whoever is already on the job keeps it unless someone is clearly
       // closer. Chasing from behind counts against a player, so that a
       // defender who is in front of the ball steps in instead.
       let distance = Math.hypot(ball.pos.x - player.pos.x, ball.pos.y - player.pos.y);
       if (wasPressing.has(player)) distance -= AI.pressSwitchMargin;
-      const behindTheBall = (player.pos.x - ball.pos.x) * attackDirection(team) > 1;
       if (behindTheBall) distance += AI.pressFromBehindPenalty;
       if (distance < nearestDistance) {
         nearest = player;
@@ -134,8 +139,19 @@ export function planTeam(world: World, team: TeamId): void {
       }
     }
     if (!nearest) break;
-    // Head for where the player on the ball is going, not where they are.
     nearest.job = 'press';
+
+    if (covering) {
+      // Stands off between the ball and the goal, ready to step in if the first is beaten.
+      const goalX = -direction * HALF_LENGTH;
+      const toGoal = Math.hypot(goalX - ball.pos.x, ball.pos.y) || 1;
+      nearest.goTo.x = ball.pos.x + ((goalX - ball.pos.x) / toGoal) * AI.coverDistance;
+      nearest.goTo.y = ball.pos.y + (-ball.pos.y / toGoal) * AI.coverDistance;
+      nearest.sprintRun = false;
+      continue;
+    }
+
+    // Head for where the player on the ball is going, not where they are.
     nearest.goTo.x = ball.pos.x + ball.owner.vel.x * AI.pressLead;
     nearest.goTo.y = ball.pos.y + ball.owner.vel.y * AI.pressLead;
 
@@ -382,11 +398,7 @@ function tryToTackle(world: World, player: Player, skill: Skill): void {
   if (distance >= AI.slideFrom && distance <= AI.slideTo) {
     player.tackleCooldown = state.tackleCooldown = skill.tackleCooldown;
     if (Math.random() < skill.slideChance) {
-      // Aim at where the ball will be when the slide gets there.
-      const travelTime = distance / TACKLE.slideSpeed;
-      scratch.x = offsetX + ball.vel.x * travelTime;
-      scratch.y = offsetY + ball.vel.y * travelTime;
-      startSlideTackle(player, scratch);
+      startSlideTackle(player, ball);
     }
     return;
   }

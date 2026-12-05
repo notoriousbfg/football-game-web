@@ -1,5 +1,5 @@
 import { AI, TACKLE } from '../config';
-import { angleBetween, type Vec2 } from '../core/math';
+import { angleBetween } from '../core/math';
 import { giveBall, knockBallLoose } from './ball';
 import { winsContest } from './dice';
 import { isHoldingInHands, type Ball, type Player, type World } from './types';
@@ -20,9 +20,19 @@ export function startStandingTackle(player: Player): void {
   player.actionTime = 0;
 }
 
-/** Launches a slide along `move`, or straight ahead if no direction is held. */
-export function startSlideTackle(player: Player, move: Vec2): void {
-  if (move.x !== 0 || move.y !== 0) player.facing = Math.atan2(move.y, move.x);
+/**
+ * Launches a slide at the ball: not at where it is now, but at where it
+ * will be by the time the slide gets there. No direction needs to be held.
+ */
+export function startSlideTackle(player: Player, ball: Ball): void {
+  const offsetX = ball.pos.x - player.pos.x;
+  const offsetY = ball.pos.y - player.pos.y;
+  // Whoever has the ball carries it along with them.
+  const ballVel = ball.owner ? ball.owner.vel : ball.vel;
+  const travelTime = Math.hypot(offsetX, offsetY) / TACKLE.slideSpeed;
+  const aimX = offsetX + ballVel.x * travelTime;
+  const aimY = offsetY + ballVel.y * travelTime;
+  if (aimX !== 0 || aimY !== 0) player.facing = Math.atan2(aimY, aimX);
   player.action = 'slideTackle';
   player.actionTime = 0;
   player.vel.x = Math.cos(player.facing) * TACKLE.slideSpeed;

@@ -10,6 +10,7 @@ import {
   type World,
 } from '../sim/types';
 import { Camera } from './camera';
+import { Crowd } from './crowd';
 import { drawGoalHalf, GOAL_FAR_DEPTH, GOAL_NEAR_DEPTH } from './goal';
 import { COLOURS, matchKits, type ClubKits } from './palette';
 import { drawMinimap } from './minimap';
@@ -65,7 +66,8 @@ const CHARGE_BAR = { width: 28, height: 5, aboveHead: 2.3 } as const;
 export class Renderer {
   private readonly ctx: Context;
   private readonly camera = new Camera();
-  private readonly stadium = new Stadium();
+  private readonly stadium: Stadium;
+  private readonly crowd: Crowd;
   private readonly ballSprite = createBallSprite();
   private readonly playerShadow = createShadowSprite(18, 7);
   private readonly star = createStarSprite();
@@ -89,7 +91,11 @@ export class Renderer {
     if (!ctx) throw new Error('2D canvas is not available');
     this.ctx = ctx;
     this.kits = matchKits(world.teams.home.club, world.teams.away.club);
-    this.shotView = new ShotView(ctx, this.ballSprite, this.netRipple, (player, away, right) =>
+    // The same supporters are in their seats in both views.
+    this.crowd = new Crowd(this.kits.home.outfield);
+    const { crowd } = this;
+    this.stadium = new Stadium(crowd);
+    this.shotView = new ShotView(ctx, this.ballSprite, this.netRipple, crowd, (player, away, right) =>
       this.spriteOf(player, away, right, false),
     );
 
@@ -127,6 +133,7 @@ export class Renderer {
   render(frameTime: number): void {
     const { ctx, canvas, world, camera } = this;
     this.netRipple.update(world);
+    this.crowd.update(world);
 
     if (world.phase === 'replay') {
       this.shotView.draw(world);

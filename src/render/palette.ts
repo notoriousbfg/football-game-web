@@ -14,9 +14,28 @@ export const COLOURS = {
   /** Laid across the stripes to give a faint chequered mowing pattern. */
   grassBand: 'rgba(18, 40, 16, 0.10)',
   line: '#d9dfcf',
-  stand: '#23283a',
-  standStep: 'rgba(0, 0, 0, 0.25)',
-  crowd: ['#8b8f9c', '#7d3f3a', '#3b4f80', '#8c7c40', '#93786a', '#5b4538', '#4a7284', '#191c26'],
+  /** The seating before its seats and supporters are drawn on (see crowd.ts), */
+  stand: '#4a2a2c',
+  /** the seats, the concrete steps they stand on, and the stairways between blocks of them, */
+  seat: '#96302f',
+  seatShade: '#6a2223',
+  terrace: '#3d3a3e',
+  terraceShade: '#28262b',
+  stairs: '#6b6e72',
+  /** and what the supporters who aren't in the home colours are wearing, and their hair. */
+  /** The parts of a stand that aren't seats, */
+  standWall: '#262a33',
+  /** its roof seen from above (the match view) and from underneath (the replay), */
+  roofTop: '#aeb2b6',
+  roofUnderside: '#3b3f49',
+  /** and the white band along the roof's front edge. */
+  roofFascia: '#dfe1dc',
+  /** Outside the ground: tarmac, and the trees of the park. */
+  outside: '#1d2127',
+  trees: '#1f3524',
+  treesLight: '#2b4a2e',
+  crowd: ['#8b8f9c', '#7d3f3a', '#3b4f80', '#8c7c40', '#93786a', '#5b4538', '#4a7284', '#191c26', '#c9c6ba'],
+  crowdHair: ['#161616', '#3a2a1c', '#6b4a2c', '#b8975a', '#8e9096'],
   endBoard: '#2e3654',
   boardLip: 'rgba(0, 0, 0, 0.35)',
   boardText: '#e6e2d6',

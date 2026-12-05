@@ -29,7 +29,7 @@ shows the built version locally.
 | Hold `Z`        | Shoot: longer hold = harder and higher (up/down picks a corner) |
 | Tap `Z`         | Jump for a header when the ball is in the air: time it so the ball arrives while you are up (aim with the arrows) |
 | `Z`             | Without the ball, a standing tackle: takes the ball off an opponent within reach    |
-| `Z` + `X`       | Slide tackle: lunges in the held direction and knocks the ball away |
+| `Z` + `X`       | Slide tackle: lunges at the ball (no direction needed) and knocks it away |
 | `Space`         | Switch to your player nearest the ball (the game also does this for you when an opponent gets the ball far from your player) |
 
 Press `P` to pause.
@@ -160,6 +160,8 @@ src/
     shotView.ts      draws the pitch, goal and players through that camera
     renderer.ts      per-frame drawing and depth sorting
     stadium.ts       grass, lines, boards and stands
+    stands.ts        the shape of the four stands and their roofs, shared by both views
+    crowd.ts         the seats and supporters, painted once and stretched onto each stand
     goal.ts          goal frames and nets
     sprites.ts       player and ball sprites, painted once from code
     poses.ts         the poses a player is drawn in, as joint angles (run, kick, tackle, header, dive)

@@ -1,4 +1,4 @@
-import { SIMULATION_RATE } from './config';
+import { GAME_SPEED, SIMULATION_RATE } from './config';
 import { Keyboard } from './core/input';
 import { startLoop } from './core/loop';
 import { keepPlayableOffline } from './core/offline';
@@ -33,6 +33,7 @@ function startMatch({ you, opponent }: Fixture): void {
 
   startLoop(
     1 / SIMULATION_RATE,
+    GAME_SPEED,
     (dt) => {
       // Keep reading the keyboard while paused so stale key presses don't fire on resume.
       const intent = keyboard.sample();

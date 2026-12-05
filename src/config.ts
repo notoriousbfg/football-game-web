@@ -43,6 +43,12 @@ export const VIEW = {
   pixelsPerMetre: 22,
   /** The game is drawn roughly this many pixels tall, then scaled up to fill the window. */
   targetHeight: 1080,
+  /**
+   * With the ball by a touchline, the picture reaches this many metres past
+   * the boards: enough on the far side to take in the stand and its roof.
+   */
+  showBeyondFarSide: 15,
+  showBeyondNearSide: 6,
   /** How quickly the camera catches up with the ball (higher = tighter). */
   cameraStiffness: 3.5,
   /** The camera looks this many seconds ahead of the ball along its velocity. */
@@ -580,6 +586,13 @@ export const AI = {
    */
   shapeSlack: 1,
   shapeSlackPerMetre: 0.12,
+  /**
+   * However hard a team presses, at most this many players go to the ball:
+   * one to close it down and one to cover. The cover stands this many
+   * metres off, between the ball and their own goal, and never chases from behind.
+   */
+  maxPressers: 2,
+  coverDistance: 5,
   /** The player already closing down the ball keeps the job unless a team-mate is this much closer. */
   pressSwitchMargin: 2,
   /**
@@ -802,8 +815,12 @@ export const MATCH = {
   /** Substitutions each team may make in a match. */
   substitutions: 5,
   goalCelebrationTime: 2.2,
-  /** Seconds in each half. The clock never stops, and there is no added time. */
-  halfLength: 180,
+  /**
+   * Game seconds in each half. The clock never stops, and there is no added
+   * time. At GAME_SPEED 0.9 this is three minutes on your clock; if you
+   * change the speed, change this to 180 times it to keep halves that long.
+   */
+  halfLength: 162,
   /** Seconds the half-time message is shown before the second half kicks off. */
   halfTimePause: 4,
 } as const;
@@ -846,3 +863,11 @@ export const FATIGUE = {
 
 /** Simulation steps per second. Fixed, so physics behaves identically on every machine. */
 export const SIMULATION_RATE = 120;
+
+/**
+ * How fast the match runs: seconds of the game per second on your clock.
+ * Below 1 is slow motion. Everything slows together (players, the ball, the
+ * match clock, how long a key must be held), so nothing in the game itself
+ * changes: every speed and time elsewhere in this file is in game seconds.
+ */
+export const GAME_SPEED = 0.9;
