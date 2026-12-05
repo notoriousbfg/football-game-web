@@ -20,6 +20,8 @@ export interface Intent {
   switchPlayer: boolean;
   /** Shares the shoot key: a fresh press of it, for heading a ball in the air. */
   head: boolean;
+  /** A skill move with the ball, or a celebration after scoring. */
+  skill: boolean;
 }
 
 const KEYS = {
@@ -32,6 +34,8 @@ const KEYS = {
   /** Also tackles when you don't have the ball, and heads a ball in the air. */
   shoot: 'KeyZ',
   switchPlayer: 'Space',
+  /** A skill move with the ball; a celebration after you score. */
+  skill: 'KeyV',
 } as const;
 
 /** Either Shift key sprints. */
@@ -51,6 +55,7 @@ export class Keyboard {
     tackle: false,
     switchPlayer: false,
     head: false,
+    skill: false,
   };
 
   constructor(target: Window) {
@@ -91,6 +96,7 @@ export class Keyboard {
     intent.tackle = pressed.has(KEYS.shoot);
     intent.switchPlayer = pressed.has(KEYS.switchPlayer);
     intent.head = pressed.has(KEYS.shoot);
+    intent.skill = pressed.has(KEYS.skill);
     pressed.clear();
 
     return intent;

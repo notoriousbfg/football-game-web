@@ -30,6 +30,7 @@ shows the built version locally.
 | Tap `Z`         | Jump for a header when the ball is in the air: time it so the ball arrives while you are up (aim with the arrows) |
 | `Z`             | Without the ball, a standing tackle: takes the ball off an opponent within reach    |
 | `Z` + `X`       | Slide tackle: lunges at the ball (no direction needed) and knocks it away |
+| `V`             | Skill move: a step-over, or a spin if you aim well away from the way you are going. Beats a close defender on a dice roll (dribbling against tackling), or loses the ball. After you score: a jump for joy, or a knee slide if you hold a direction |
 | `Space`         | Switch to your player nearest the ball (the game also does this for you when an opponent gets the ball far from your player) |
 
 Press `P` to pause.

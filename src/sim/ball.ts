@@ -1,5 +1,6 @@
 import { interceptReachOf } from './attributes';
-import { AI, BALL, HALF_LENGTH, HALF_WIDTH, KEEPER, KICK, PITCH, PLAYER, RESTART, THROUGH } from '../config';
+import { rollDie } from './dice';
+import { AI, BALL, CONTACT, HALF_LENGTH, HALF_WIDTH, KEEPER, KICK, PITCH, PLAYER, RESTART, THROUGH } from '../config';
 import { clamp, damp, lerp } from '../core/math';
 import { isOnTheFloor, jumpLiftOf } from './player';
 import {
@@ -21,7 +22,9 @@ export function updateBall(world: World, dt: number): void {
     carry(world, ball.owner, dt);
   } else {
     ball.looseFor += dt;
+    const { x, y, z } = ball.pos;
     flyBall(ball, dt);
+    if (world.phase === 'play') hitWoodwork(ball, x, y, z);
   }
 
   if (world.phase !== 'play') return;
@@ -117,6 +120,60 @@ function carry(world: World, owner: Player, dt: number): void {
   ball.vel.z = 0;
 }
 
+/**
+ * The goal frame. A ball that crosses a goal line close enough to a post
+ * or the crossbar hits it and comes off at an angle that depends on where
+ * it struck: square on, it comes straight back out; off the inside edge it
+ * can go in; off the outside or the top it goes wide or over.
+ *
+ * `fromX, fromY, fromZ` is where the ball was before this step, so the
+ * exact point where it crossed the line can be worked out.
+ */
+function hitWoodwork(ball: Ball, fromX: number, fromY: number, fromZ: number): void {
+  const { pos, vel } = ball;
+  const crossed = Math.abs(fromX) <= HALF_LENGTH && Math.abs(pos.x) > HALF_LENGTH;
+  if (!crossed) return;
+
+  // Where on the goal line it crossed.
+  const along = (HALF_LENGTH - Math.abs(fromX)) / (Math.abs(pos.x) - Math.abs(fromX));
+  const y = lerp(fromY, pos.y, along);
+  const z = lerp(fromZ, pos.z, along);
+
+  const radius = CONTACT.woodworkRadius;
+  const post = PITCH.goalWidth / 2;
+  const bar = PITCH.goalHeight;
+  // How far outside the nearer post it is (negative: inside it), and how far above the bar.
+  const outsidePost = Math.abs(y) - post;
+  const aboveBar = z - bar;
+
+  // The direction the frame pushes the ball in: back out towards the pitch,
+  // tilted sideways (off a post) or up or down (off the bar) by how far off
+  // centre it struck.
+  const end = Math.sign(pos.x);
+  let pushY = 0;
+  let pushZ = 0;
+  if (Math.abs(outsidePost) < radius && z < bar + radius) pushY = Math.sign(y) * (outsidePost / radius);
+  else if (Math.abs(aboveBar) < radius && Math.abs(y) < post + radius) pushZ = aboveBar / radius;
+  else return;
+  const pushX = -end * Math.sqrt(1 - pushY * pushY - pushZ * pushZ);
+
+  const into = vel.x * pushX + vel.y * pushY + vel.z * pushZ;
+  if (into >= 0) return;
+  const kick = -(1 + CONTACT.woodworkBounce) * into;
+  vel.x += kick * pushX;
+  vel.y += kick * pushY;
+  vel.z += kick * pushZ;
+
+  // It comes off from the spot it struck. One that is now heading back out
+  // never crossed the line.
+  pos.y = y;
+  pos.z = z;
+  if (vel.x * end <= 0) pos.x = end * (HALF_LENGTH - 0.01);
+  ball.isShot = false;
+  ball.spin = 0;
+  ball.backspin = false;
+}
+
 /** Free ball: gravity, bouncing, rolling friction and the advertising boards. */
 export function flyBall(ball: Ball, dt: number): void {
   const { pos, vel } = ball;
@@ -202,13 +259,23 @@ function holdsShot(keeper: Player, speed: number): boolean {
   return Math.random() < chance;
 }
 
-/** The keeper pushes the ball away from goal, out into the box, where either team can get to it. */
+/**
+ * The ball comes off the keeper. Where it goes depends on where it struck
+ * them and how hard: see KEEPER.parrySpeed and the settings after it.
+ */
 function parry(ball: Ball, keeper: Player): void {
+  const speed = Math.hypot(ball.vel.x, ball.vel.y);
+  // Which side of the keeper it hit: -1 or 1 for one they only just got a hand to, 0 for straight at them.
+  const side = clamp((ball.pos.y - keeper.pos.y) / reachOf(keeper), -1, 1);
+  const luck = (Math.random() * 2 - 1) * KEEPER.parrySpread;
+  const angle = side * KEEPER.parrySideways + luck;
+  const [least, most] = KEEPER.parryKeeps;
+  const kept = Math.max(KEEPER.parrySpeed, speed * lerp(least, most, Math.random()));
+
   const outFromGoal = attackDirection(keeper.team);
-  const angle = (Math.random() * 2 - 1) * KEEPER.parrySpread;
-  ball.vel.x = outFromGoal * Math.cos(angle) * KEEPER.parrySpeed;
-  ball.vel.y = Math.sin(angle) * KEEPER.parrySpeed;
-  ball.vel.z = KEEPER.parryLift;
+  ball.vel.x = outFromGoal * Math.cos(angle) * kept;
+  ball.vel.y = Math.sin(angle) * kept;
+  ball.vel.z = Math.random() * KEEPER.parryLift;
 
   // A parry counts as the last touch, for corners and offside. The keeper
   // can't gather it again straight away.
@@ -301,7 +368,57 @@ function gatherLooseBall(world: World): void {
     }
   }
 
-  if (nearest) giveBall(world, nearest);
+  if (!nearest) return;
+  if (getsAway(ball, nearest)) heavyTouch(world, nearest);
+  else giveBall(world, nearest);
+}
+
+/**
+ * Is this ball arriving too fast for the player to kill it with their
+ * first touch? Decided by a roll of their dribbling: see CONTACT.controlSpeed.
+ */
+function getsAway(ball: Ball, player: Player): boolean {
+  const arriving = Math.hypot(ball.vel.x - player.vel.x, ball.vel.y - player.vel.y);
+  const intercepting = ball.lastKicker !== null && ball.lastKicker.team !== player.team;
+  const roll = rollDie(player.attributes.dribbling);
+  const manageable = CONTACT.controlSpeed[roll - 1] * (intercepting ? CONTACT.interceptHarder : 1);
+  return arriving > manageable;
+}
+
+/**
+ * A first touch that gets away. The ball comes off the player, slower, and
+ * is loose again. A team-mate's pass is pushed out in front of them, where
+ * they may still get to it first; an opponent's pass is only deflected, and
+ * carries on roughly the way it was going.
+ */
+function heavyTouch(world: World, player: Player): void {
+  const { ball } = world;
+  const intercepting = ball.lastKicker !== null && ball.lastKicker.team !== player.team;
+  const speed = Math.hypot(ball.vel.x, ball.vel.y);
+  const [least, most] = CONTACT.touchKeeps;
+  const kept = speed * lerp(least, most, Math.random());
+
+  const luck = Math.random() * 2 - 1;
+  const angle = intercepting
+    ? Math.atan2(ball.vel.y, ball.vel.x) + luck * CONTACT.deflectSpread
+    : player.facing + luck * CONTACT.touchSpread;
+  ball.vel.x = player.vel.x + Math.cos(angle) * kept;
+  ball.vel.y = player.vel.y + Math.sin(angle) * kept;
+  ball.vel.z = Math.random() * CONTACT.touchLift;
+
+  // Touching the ball from an offside position is the offence, controlled or not.
+  if (world.offsideSuspects.has(player)) world.pendingOffside = player;
+  world.offsideSuspects.clear();
+
+  // It counts as the last touch, for throw-ins, corners and offside.
+  ball.lastKicker = player;
+  ball.pickupLock = CONTACT.touchLock;
+  ball.justKicked = true;
+  ball.runOnto = null;
+  ball.fromRestart = null;
+  ball.isShot = false;
+  ball.spin = 0;
+  ball.backspin = false;
 }
 
 /** Is the ball travelling away from this player, having already gone by? */
@@ -311,13 +428,13 @@ function hasGonePast(ball: Ball, player: Player): boolean {
 }
 
 /**
- * A shot hit hard is too hot to trap. Team-mates of the shooter leave it
- * alone; an opponent it actually hits has blocked it, and it bounces off.
+ * A shot hit hard is too hot to trap. It bounces off anyone it actually
+ * hits on the way: an opponent making a block, or a team-mate who is in the way.
  */
 function blockShot(world: World): void {
   const { ball } = world;
   for (const player of world.players) {
-    if (player.role === 'keeper' || player.team === ball.lastKicker?.team) continue;
+    if (player.role === 'keeper' || player === ball.lastKicker) continue;
     if (isTouching(ball, player)) {
       bounceOffBody(ball, player);
       return;

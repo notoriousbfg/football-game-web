@@ -1,3 +1,4 @@
+import { MATCH } from '../config';
 import { drawControlsKeyboard } from './controlsKeyboard';
 import { TEAM_IDS, type Goal, type World } from '../sim/types';
 
@@ -75,9 +76,15 @@ export class Hud {
       this.shownScore = score;
     }
 
-    // Which half, and minutes:seconds played in it.
-    const seconds = Math.floor(world.clock);
-    const clock = `${world.half === 1 ? '1ST' : '2ND'} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    // A football clock: each half stands for 45 minutes, so it runs to 45:00
+    // and then from 45:00 to 90:00. Time added on while the whistle waits
+    // for an attack is shown separately, as in "45:00 +1:20".
+    const HALF = 45 * 60;
+    const played = Math.floor((world.clock / MATCH.halfLength) * HALF + 1e-6);
+    const start = (world.half - 1) * HALF;
+    const added = Math.max(0, played - HALF);
+    let clock = minutesAndSeconds(start + Math.min(played, HALF));
+    if (added > 0) clock += ` +${minutesAndSeconds(added)}`;
     if (clock !== this.shownClock) {
       this.clock.textContent = clock;
       this.shownClock = clock;
@@ -140,4 +147,9 @@ function scorerLines(goals: Goal[]): string[] {
     minutes.set(name, list);
   }
   return [...minutes].map(([name, list]) => `${name} ${list.join(' ')}`);
+}
+
+/** Seconds written as minutes:seconds, like 7:05. */
+function minutesAndSeconds(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }

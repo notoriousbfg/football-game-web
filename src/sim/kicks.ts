@@ -1,4 +1,4 @@
-import { ATTRIBUTE_EFFECTS, BALL, DICE, KICK } from '../config';
+import { ATTRIBUTE_EFFECTS, BALL, CONTACT, DICE, KICK } from '../config';
 import { passPaceOf, shootingNowOf, shotCurveOf, shotPowerOf, wildShotAngleOf } from './attributes';
 import { kickBall } from './ball';
 import { kickError, rollDie } from './dice';
@@ -14,6 +14,23 @@ import type { Ball, Player } from './types';
  * strength.
  */
 
+/**
+ * A mis-hit: a kick that isn't just a bit off but struck badly, so that it
+ * goes slowly and somewhere else. It can only happen on the die's worst
+ * face, and then only some of the time (see CONTACT.mishitChance).
+ * Returns null for a kick struck properly.
+ */
+function mishit(roll: number): { pace: number; swerve: number } | null {
+  if (roll > 1 || Math.random() >= CONTACT.mishitChance) return null;
+  const [least, most] = CONTACT.mishitPace;
+  return {
+    /** The share of its intended pace it goes at. */
+    pace: lerp(least, most, Math.random()),
+    /** How far off line it goes, in radians, on top of the usual error. */
+    swerve: (Math.random() * 2 - 1) * CONTACT.mishitSwerve,
+  };
+}
+
 /** Speed a ground pass needs to cover `distance` against friction and still arrive moving. */
 export function passSpeedToReach(distance: number): number {
   return Math.sqrt(KICK.passArrivalSpeed ** 2 + 2 * BALL.rollingFriction * distance);
@@ -21,8 +38,9 @@ export function passSpeedToReach(distance: number): number {
 
 export function groundKick(ball: Ball, kicker: Player, angle: number, speed: number): void {
   const roll = rollDie(kicker.attributes.passing.accuracy);
-  const actualAngle = angle + kickError(roll, DICE.passAngle);
-  const actualSpeed = speed * passPaceOf(kicker) * (1 + kickError(roll, DICE.passPower));
+  const scuffed = mishit(roll);
+  const actualAngle = angle + kickError(roll, DICE.passAngle) + (scuffed?.swerve ?? 0);
+  const actualSpeed = speed * passPaceOf(kicker) * (1 + kickError(roll, DICE.passPower)) * (scuffed?.pace ?? 1);
   kickBall(ball, kicker, Math.cos(actualAngle) * actualSpeed, Math.sin(actualAngle) * actualSpeed, 0);
 }
 
@@ -40,8 +58,10 @@ export function lobKick(
 ): void {
   const { passing } = kicker.attributes;
   const roll = rollDie(isCross ? passing.crossing : passing.long);
-  const actualAngle = angle + kickError(roll, DICE.lobAngle);
-  const actualDistance = distance * (1 + kickError(roll, DICE.lobDistance));
+  // A mis-hit lob is one that isn't got under: it comes up short and off line.
+  const scuffed = mishit(roll);
+  const actualAngle = angle + kickError(roll, DICE.lobAngle) + (scuffed?.swerve ?? 0);
+  const actualDistance = distance * (1 + kickError(roll, DICE.lobDistance)) * (scuffed?.pace ?? 1);
 
   // Projectile range formula, solved for the launch speed that carries that far.
   const carry = actualDistance * KICK.lobShortfall;
@@ -73,7 +93,8 @@ export function shotAtGoal(
   // Turning anticlockwise moves a shot towards +y when travelling in +x, and the opposite in -x.
   const startWide = shotCurveOf(kicker) * outside * Math.sign(offsetX);
 
-  drivenKick(ball, kicker, straight + startWide, power);
+  // A mis-hit shot goes wherever it goes: no curl, and no aiming for a height.
+  if (!drivenKick(ball, kicker, straight + startWide, power)) return;
 
   // Over the flight the ball must turn back by twice the angle it started wide by.
   const groundSpeed = Math.hypot(ball.vel.x, ball.vel.y);
@@ -103,22 +124,30 @@ export function shotAccuracyOf(kicker: Player, power: number): number {
   return shootingNowOf(kicker) * lerp(1, keptAtFullPower, power);
 }
 
-/** A straight shot. `power`, from 0 to 1, sets its pace and how much it rises. */
-export function drivenKick(ball: Ball, kicker: Player, angle: number, power: number): void {
+/**
+ * A straight shot. `power`, from 0 to 1, sets its pace and how much it rises.
+ * Returns false if it was mis-hit: scuffed along the ground or sliced up
+ * into the air, slowly, and off line.
+ */
+export function drivenKick(ball: Ball, kicker: Player, angle: number, power: number): boolean {
   const speed = lerp(KICK.minShotSpeed, KICK.maxShotSpeed, power);
   const loft = lerp(KICK.minShotLoft, KICK.maxShotLoft, power);
 
   const roll = rollDie(shotAccuracyOf(kicker, power));
   // Two errors add up: the dice, and a wild swing if the kicker is out of breath.
   const wild = (Math.random() * 2 - 1) * wildShotAngleOf(kicker);
-  const actualAngle = angle + kickError(roll, DICE.shotAngle) + wild;
-  const actualSpeed = speed * shotPowerOf(kicker);
+  const scuffed = mishit(roll);
+  const actualAngle = angle + kickError(roll, DICE.shotAngle) + wild + (scuffed?.swerve ?? 0);
+  const actualSpeed = speed * shotPowerOf(kicker) * (scuffed?.pace ?? 1);
+  // Topped (no lift at all) or got right under (three times the lift), or anything between.
+  const actualLoft = scuffed ? loft * 3 * Math.random() : loft;
   kickBall(
     ball,
     kicker,
     Math.cos(actualAngle) * actualSpeed,
     Math.sin(actualAngle) * actualSpeed,
-    actualSpeed * loft,
+    actualSpeed * actualLoft,
   );
   ball.isShot = true;
+  return scuffed === null;
 }

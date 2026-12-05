@@ -25,7 +25,18 @@ const PLAYER_FIELDS = 10;
 /** The ball's x, y and z come after the players. */
 const BALL_FIELDS = 3;
 
-const ACTIONS: Player['action'][] = ['none', 'standingTackle', 'slideTackle', 'dive', 'jump', 'header'];
+const ACTIONS: Player['action'][] = [
+  'none',
+  'standingTackle',
+  'slideTackle',
+  'dive',
+  'jump',
+  'header',
+  'spin',
+  'stepOver',
+  'jumpForJoy',
+  'kneeSlide',
+];
 
 export interface Recorder {
   frames: Float32Array;

@@ -88,10 +88,14 @@ export function updateTackle(world: World, player: Player, dt: number): void {
   if (player.actionTime >= TACKLE.slideDuration) player.action = 'none';
 }
 
-/** The dribbling to defend the ball with: much less for someone standing still on it. */
+/**
+ * The dribbling to defend the ball with: much less for someone standing
+ * still on it, and less for someone sprinting.
+ */
 function dribblingNowOf(ball: Ball, owner: Player): number {
   const standingStill = ball.heldStillFor >= AI.dawdleTime;
-  return owner.attributes.dribbling * (standingStill ? TACKLE.standingStillDribbling : 1);
+  const share = standingStill ? TACKLE.standingStillDribbling : owner.sprinting ? TACKLE.sprintingDribbling : 1;
+  return owner.attributes.dribbling * share;
 }
 
 /**

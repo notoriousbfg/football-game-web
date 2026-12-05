@@ -1,3 +1,4 @@
+import { showTurnOf } from '../sim/skill';
 import { HALF_LENGTH, HALF_WIDTH, HEADER, PLAYER, VIEW } from '../config';
 import { chargePower } from '../sim/actions';
 import { isDivingHigh, jumpLiftOf, STANDING_SPEED } from '../sim/player';
@@ -233,7 +234,9 @@ export class Renderer {
     const windingUp = player === this.world.controlled && this.world.charge.kind !== null;
     // The camera looks across the pitch, so "away" is towards the far touchline and "right" is up the pitch.
     const frame = animationFrame(player, windingUp);
-    const facing = facingFor(Math.sin(player.facing), Math.cos(player.facing), frame);
+    // A spin or a step-over is drawn turned away from where they are really heading.
+    const shown = player.facing + showTurnOf(player);
+    const facing = facingFor(Math.sin(shown), Math.cos(shown), frame);
     const sprite = this.spritesFor(player)[facing][frame];
     const lift = jumpLiftOf(player);
     this.drawSprite(sprite, player.pos.x, player.pos.y, lift, PLAYER_SPRITE.anchorX, PLAYER_SPRITE.anchorY);
@@ -356,6 +359,10 @@ function animationFrame(player: Player, windingUp: boolean): number {
       return FRAME.slide;
     case 'standingTackle':
       return FRAME.tackle;
+    case 'kneeSlide':
+      return FRAME.slide;
+    case 'jumpForJoy':
+      return FRAME.reach;
   }
   if (player.kickTimer > 0) {
     return player.kickTimer > PLAYER.kickAnimationTime / 2 ? FRAME.kick : FRAME.followThrough;

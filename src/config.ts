@@ -166,11 +166,21 @@ export const KEEPER = {
   catchSpeed: 20,
   holdAtFullPace: 0.6,
   holdWhenDiving: 0.7,
-  /** A shot they can't hold is pushed out in front of goal at this speed, up to `parrySpread` either side of straight out, */
-  parrySpeed: 9,
-  parrySpread: degrees(55),
-  /** and pops up off their gloves at this speed. */
-  parryLift: 3,
+  /**
+   * A shot they can't hold comes off them. It keeps a share of its speed
+   * somewhere between the two `parryKeeps` figures (but never less than
+   * `parrySpeed`), and goes out from goal turned towards whichever side of
+   * the keeper it struck: by up to `parrySideways` for one that hit a
+   * fingertip, plus up to `parrySpread` of luck either way. So a shot
+   * straight at them drops in front of goal, and one they only just reach
+   * is pushed wide, or round the post for a corner.
+   */
+  parrySpeed: 5,
+  parryKeeps: [0.25, 0.5],
+  parrySideways: degrees(70),
+  parrySpread: degrees(30),
+  /** It pops up off their gloves at anything up to this speed. */
+  parryLift: 5,
   /** A keeper dives if a shot is this many seconds away and too wide to reach on foot. */
   diveTime: 0.5,
   /** Sideways speed at the start of a dive, and how quickly it slows. */
@@ -369,6 +379,92 @@ export const THROUGH = {
   computerAhead: 14,
 } as const;
 
+/**
+ * The skill key: skill moves with the ball, and celebrations after a goal.
+ * See sim/skill.ts.
+ */
+export const SKILL = {
+  /** A defender within this many metres of the ball has to be beaten, by a dice contest. */
+  range: 2.5,
+  /** How long a move takes, and how long before the same player can try another. */
+  duration: 0.45,
+  rest: 1.2,
+  /** Aiming further than this from the way you are facing makes it a spin; otherwise it is a step-over. */
+  spinAbove: degrees(60),
+  /** A beaten defender is left standing for this long. */
+  wrongFooted: 0.6,
+  /**
+   * A move that fails: the ball runs away at `lostSpeed`, up to
+   * `lostSpread` either side of straight ahead, and the dribbler can't
+   * gather it again for `lostLock` seconds.
+   */
+  lostSpeed: 7,
+  lostSpread: degrees(40),
+  lostLock: 0.45,
+  /** A computer-controlled player with a defender in range tries a step-over this many times a second, on average. */
+  computerTriesPerSecond: 0.4,
+  /** How a step-over is drawn: this many sways from side to side, each this far round. */
+  stepOvers: 2,
+  stepOverSway: degrees(50),
+  /** Celebrations: a jump for joy, and a knee slide. */
+  jumpHeight: 0.7,
+  jumpDuration: 0.6,
+  kneeSlideSpeed: 8,
+  kneeSlideDuration: 1.3,
+  kneeSlideFriction: 5,
+} as const;
+
+/**
+ * Contact: the ball coming off things instead of sticking to them. This is
+ * what makes play scrappy: rebounds off the woodwork, first touches that
+ * get away, shots that hit someone on the way through, and kicks that
+ * aren't struck cleanly. Turn the numbers down for a tidier game.
+ */
+export const CONTACT = {
+  /**
+   * The woodwork. A ball crossing the goal line within this many metres of
+   * the middle of a post or the bar hits it (real posts are about 0.06
+   * thick and the ball 0.11 across, so this is a little generous), and
+   * keeps this share of its speed into the frame as it comes off.
+   */
+  woodworkRadius: 0.2,
+  woodworkBounce: 0.55,
+
+  /**
+   * First touch. A player bringing a loose ball under control rolls a die
+   * weighted by their dribbling. The ball gets away from them if it is
+   * arriving (relative to how they are moving) faster than the speed
+   * listed for their roll, worst roll first. Normal passes arrive well
+   * under the first figure, so it takes a fizzed pass or a poor roll.
+   */
+  controlSpeed: [19, 23, 27, 31, 36, 42],
+  /** Cutting out an opponent's pass is harder: those speeds are multiplied by this. */
+  interceptHarder: 0.9,
+  /**
+   * A touch that gets away keeps a share of the ball's speed between these
+   * two figures. A team-mate's pass is pushed out in front of the player,
+   * up to `touchSpread` either side; an opponent's pass carries on,
+   * deflected by up to `deflectSpread`. It can pop up at up to `touchLift`,
+   * and the player can't gather it again for `touchLock` seconds.
+   */
+  touchKeeps: [0.3, 0.55],
+  touchSpread: degrees(45),
+  deflectSpread: degrees(70),
+  touchLift: 2.5,
+  touchLock: 0.3,
+
+  /**
+   * Mis-hits. When a kick's die comes up with its worst face (one time in
+   * six for an average player, one in twenty for the best), this is the
+   * chance that it isn't just inaccurate but mis-hit altogether: scuffed,
+   * sliced or topped. A mis-hit has a share of its intended pace between
+   * the two `mishitPace` figures and goes up to `mishitSwerve` off line.
+   */
+  mishitChance: 0.3,
+  mishitPace: [0.35, 0.7],
+  mishitSwerve: degrees(28),
+} as const;
+
 export const TACKLE = {
   /**
    * A player on the ball has their body between it and anyone behind them:
@@ -386,6 +482,11 @@ export const TACKLE = {
    * hard: only this share of the dribbler's dribbling counts against it.
    */
   facingDribbling: 0.4,
+  /**
+   * So is a player sprinting with it, who has less control of it: this
+   * share of their dribbling counts.
+   */
+  sprintingDribbling: 0.6,
   /**
    * A player standing still on the ball (see AI.dawdleTime) is easier to rob:
    * only this share of their dribbling counts in the dice contest.
@@ -895,8 +996,8 @@ export const CAREER = {
    * growth a player still has in them counts towards it too.
    */
   valueAtRating: 40,
-  baseValue: 40_000,
-  valuePerPoint: 1.18,
+  baseValue: 17_000,
+  valuePerPoint: 1.1,
   /** Then age: a player this old or younger is worth the first figure times that, and so on down the list. */
   valueByAge: [
     [23, 1.3],
@@ -942,7 +1043,7 @@ export const CAREER = {
    * `marketRating` with the good ones rarer; after every round
    * `marketTurnover` of them are replaced by new faces.
    */
-  startingMoney: 150_000,
+  startingMoney: 40_000,
   marketSize: 24,
   marketRating: [38, 62],
   marketTurnover: 3,
@@ -970,11 +1071,19 @@ export const MATCH = {
   substitutions: 5,
   goalCelebrationTime: 2.2,
   /**
-   * Game seconds in each half. The clock never stops, and there is no added
-   * time. At GAME_SPEED 0.9 this is three minutes on your clock; if you
-   * change the speed, change this to 180 times it to keep halves that long.
+   * Game seconds in each half. The clock never stops. At GAME_SPEED 0.9
+   * this is three minutes on your clock; if you change the speed, change
+   * this to 180 times it to keep halves that long.
    */
   halfLength: 162,
+  /**
+   * The whistle doesn't go in the middle of an attack. If, when time is up,
+   * a team has the ball within `attackZone` metres of the goal line it is
+   * attacking, play goes on until the attack is over, or for
+   * `longestAddedTime` game seconds at most.
+   */
+  attackZone: 40,
+  longestAddedTime: 15,
   /** Seconds the half-time message is shown before the second half kicks off. */
   halfTimePause: 4,
 } as const;

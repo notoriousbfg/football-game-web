@@ -1,4 +1,4 @@
-import { HALF_LENGTH, HALF_WIDTH, HEADER, KEEPER, PITCH, PLAYER } from '../config';
+import { HALF_LENGTH, HALF_WIDTH, HEADER, KEEPER, PITCH, PLAYER, SKILL } from '../config';
 import { clamp, lerp, turnTowards, type Vec2 } from '../core/math';
 import { attackDirection, type Player, type World } from './types';
 
@@ -92,6 +92,9 @@ export function jumpLiftOf(player: Player): number {
   if (player.action === 'header') {
     return HEADER.jumpHeight * Math.sin((Math.PI * player.actionTime) / HEADER.jumpDuration);
   }
+  if (player.action === 'jumpForJoy') {
+    return SKILL.jumpHeight * Math.sin((Math.PI * player.actionTime) / SKILL.jumpDuration);
+  }
   if (isDivingHigh(player)) {
     const peak = clamp(player.diveHeight - KEEPER.stretchReach, 0, KEEPER.maxDiveLift);
     return peak * Math.sin((Math.PI * player.actionTime) / KEEPER.diveAirTime);
@@ -109,7 +112,7 @@ export function isDivingHigh(player: Player): boolean {
 }
 
 export function isOnTheFloor(player: Player): boolean {
-  return player.action === 'slideTackle' || player.action === 'dive';
+  return player.action === 'slideTackle' || player.action === 'dive' || player.action === 'kneeSlide';
 }
 
 const runMove = { x: 0, y: 0 };

@@ -26,6 +26,8 @@ export function damp(current: number, target: number, rate: number, dt: number):
 
 /** Normalises an angle into the range -PI..PI. */
 export function wrapAngle(angle: number): number {
+  // An angle that isn't a real number (from a division by zero, say) would never come into range.
+  if (!Number.isFinite(angle)) return 0;
   while (angle > Math.PI) angle -= 2 * Math.PI;
   while (angle < -Math.PI) angle += 2 * Math.PI;
   return angle;

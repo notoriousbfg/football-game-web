@@ -67,10 +67,23 @@ export interface Player {
   /** How many cycles of the running animation they have run: a step with each leg is one. */
   stride: number;
   /** The committed move this player is in the middle of, and how long it has lasted. */
-  action: 'none' | 'standingTackle' | 'slideTackle' | 'dive' | 'jump' | 'header';
+  action:
+    | 'none'
+    | 'standingTackle'
+    | 'slideTackle'
+    | 'dive'
+    | 'jump'
+    | 'header'
+    /** Skill moves and celebrations: see skill.ts. */
+    | 'spin'
+    | 'stepOver'
+    | 'jumpForJoy'
+    | 'kneeSlide';
   actionTime: number;
   /** How high the shot a keeper is diving for will arrive, in metres. */
   diveHeight: number;
+  /** Seconds until this player can try another skill move. */
+  skillCooldown: number;
   /** Seconds left during which the player can't move or touch the ball (just been tackled). */
   stunTimer: number;
 }

@@ -1,4 +1,4 @@
-import { AI, HALF_LENGTH, KICK, MARKING, PITCH, PLAYER, RESTART, TACKLE, THROUGH } from '../config';
+import { AI, HALF_LENGTH, KICK, MARKING, PITCH, PLAYER, RESTART, SKILL, TACKLE, THROUGH } from '../config';
 import { clamp, lerp, type Vec2 } from '../core/math';
 import { planAttack } from './attack';
 import { agilityOf, dribbleAgilityOf, dribbleSpeedOf, runSpeedOf, sprintSpeedOf } from './attributes';
@@ -15,6 +15,7 @@ import {
 } from './player';
 import { limitAim } from './restarts';
 import { pressersWanted, shapePosition } from './tactics';
+import { canTrySkill, defenderToBeat, startSkillMove } from './skill';
 import { startSlideTackle, startStandingTackle } from './tackle';
 import { bestAhead, playThroughBall, throughSpot } from './through';
 import {
@@ -449,6 +450,12 @@ function playTheBall(world: World, player: Player, skill: Skill, dt: number): vo
     // Time on the ball: only a forward pass is worth giving it up for.
     // Otherwise keep carrying it, so a break isn't wasted by passing backwards.
     if (passToTeamMate(world, player, AI.forwardPassGain)) return;
+  }
+
+  // Someone in the way: now and then, try to beat them with a step-over.
+  if (canTrySkill(world, player) && Math.random() < SKILL.computerTriesPerSecond * dt && defenderToBeat(world, player)) {
+    startSkillMove(world, player, player.facing);
+    return;
   }
 
   // Carry it towards goal, drifting in from the wings.

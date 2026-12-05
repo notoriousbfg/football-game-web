@@ -1,4 +1,4 @@
-import { FITNESS, HALF_LENGTH, KEEPER, MATCH, PLAYER, SIDES, SKILLS, SPRINT, TACKLE } from '../config';
+import { FITNESS, HALF_LENGTH, KEEPER, MATCH, PLAYER, SIDES, SKILL, SKILLS, SPRINT, TACKLE } from '../config';
 import type { Intent } from '../core/input';
 import { handleActions } from './actions';
 import { driveOutfielder, planTeam } from './ai';
@@ -19,6 +19,7 @@ import {
 import { FORMATIONS, type Slot } from './formations';
 import { updateHeader, updateHeaderJump } from './header';
 import { updateKeeper, updateSave } from './keeper';
+import { handleCelebration, isShowingOff, updateSkill } from './skill';
 import { FIRST_KICK_OFF, setUpKickOff, updateMatch, updatePossession } from './match';
 import { markOffsidePositions } from './offside';
 import {
@@ -78,6 +79,7 @@ export function createWorld(yours: Squad, opponent: Squad): World {
       action: 'none',
       actionTime: 0,
       diveHeight: 0,
+      skillCooldown: 0,
       stunTimer: 0,
     });
   };
@@ -174,6 +176,7 @@ export function stepWorld(world: World, intent: Intent, dt: number): void {
   // What the person at the keyboard wants.
   if (world.phase === 'play' || world.phase === 'restart') handleActions(world, intent, dt);
   if (world.phase === 'play') updateHeader(world, intent);
+  if (world.phase === 'goal') handleCelebration(world, intent);
 
   // What every computer-controlled player should be doing...
   if (!ball.owner) forecastBall(ball);
@@ -184,9 +187,11 @@ export function stepWorld(world: World, intent: Intent, dt: number): void {
     player.kickTimer = Math.max(0, player.kickTimer - dt);
     player.stunTimer = Math.max(0, player.stunTimer - dt);
     player.tackleCooldown = Math.max(0, player.tackleCooldown - dt);
+    player.skillCooldown = Math.max(0, player.skillCooldown - dt);
     if (world.phase === 'play') tire(player, dt);
     if (player.action === 'dive' || player.action === 'jump') updateSave(player, dt);
     else if (player.action === 'header') updateHeaderJump(player, dt);
+    else if (isShowingOff(player)) updateSkill(player, dt);
     else if (player.action !== 'none') updateTackle(world, player, dt);
     movePlayerForStep(world, player, intent, dt);
   }
@@ -239,11 +244,12 @@ function movePlayerForStep(world: World, player: Player, intent: Intent, dt: num
     // An offside replay is a freeze-frame: nobody moves until it is over.
     player.vel.x = 0;
     player.vel.y = 0;
-  } else if (player.action === 'jump' || player.action === 'header' || interval) {
+  } else if (player.action === 'jump' || player.action === 'header' || player.action === 'jumpForJoy' || interval) {
     // In the air (no steering until they land), or the whistle has gone.
     movePlayer(player, STANDING_STILL, PLAYER.runSpeed, dt);
   } else if (isOnTheFloor(player)) {
-    const friction = player.action === 'dive' ? KEEPER.diveFriction : TACKLE.slideFriction;
+    const friction =
+      player.action === 'dive' ? KEEPER.diveFriction : player.action === 'kneeSlide' ? SKILL.kneeSlideFriction : TACKLE.slideFriction;
     slidePlayer(player, friction, dt);
   } else if (player === world.restart?.taker) {
     // Standing over a set piece: the arrows turn the taker instead of moving them.

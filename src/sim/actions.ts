@@ -1,3 +1,4 @@
+import { canTrySkill, startSkillMove } from './skill';
 import { BALL, CONTROL, HALF_LENGTH, HALF_WIDTH, KICK, RESTART, TACKLE, THROUGH } from '../config';
 import type { Intent } from '../core/input';
 import { angleBetween, clamp, lerp, type Vec2 } from '../core/math';
@@ -60,6 +61,13 @@ export function handleActions(world: World, intent: Intent, dt: number): void {
     return;
   }
   world.autoSwitchedFor = null;
+
+  // The skill key: a spin or a step-over, aimed with the arrows.
+  if (intent.skill && !world.restart && canTrySkill(world, player)) {
+    charge.kind = null;
+    startSkillMove(world, player, aimAngle(player, intent.move));
+    return;
+  }
 
   // A throw is much weaker than a kick. Throws and corners can't be shots.
   const { restart } = world;

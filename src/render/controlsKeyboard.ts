@@ -1,7 +1,7 @@
 /**
  * The drawing in the controls panel: a keyboard with the keys the game uses
  * lit up, and a pair of hands resting on it to show where yours go. The left
- * hand sits on Shift, Z, X and C with its thumb on Space; the right hand is
+ * hand sits on Shift, Z, X and C (reaching across to V) with its thumb on Space; the right hand is
  * on the arrow keys.
  *
  * It is drawn as SVG (shapes described in the page, like HTML) rather than
@@ -58,6 +58,7 @@ const PLAY_KEYS: Record<string, string> = {
   Z: 'SHOOT',
   X: 'LOB',
   C: 'PASS',
+  V: 'SKILL',
   SPACE: 'SWITCH PLAYER',
   '↑': '',
   '←': '',

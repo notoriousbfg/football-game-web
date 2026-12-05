@@ -1,5 +1,6 @@
 import { HALF_LENGTH, HALF_WIDTH, PITCH, REPLAY, VIEW } from '../config';
 import { jumpLiftOf } from '../sim/player';
+import { showTurnOf } from '../sim/skill';
 import type { Player, World } from '../sim/types';
 import type { Crowd, Projector } from './crowd';
 import { createMarkings } from './markings';
@@ -264,7 +265,7 @@ export class ShotView {
 
   private drawPlayer(player: Player): void {
     const { camera } = this;
-    const view = camera.viewOf(player.facing);
+    const view = camera.viewOf(player.facing + showTurnOf(player));
     const sprite = this.spriteOf(player, view.away, view.right);
     const lift = jumpLiftOf(player);
     this.drawSprite(sprite, player.pos.x, player.pos.y, lift, PLAYER_SPRITE.anchorX, PLAYER_SPRITE.anchorY, PLAYER_SIZE);

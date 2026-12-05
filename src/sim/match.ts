@@ -27,11 +27,16 @@ export function updateMatch(world: World, ballXBefore: number, dt: number): void
   }
 
   // The clock starts with the first kick of the half and then never stops.
-  // The whistle goes the moment the half is up.
   const waitingForFirstKick = world.clock === 0 && world.restart?.kind === 'kickOff';
   // It also waits while an offside replay is being shown.
   if (!waitingForFirstKick && !world.review) world.clock += dt;
-  if (world.clock >= MATCH.halfLength) {
+  // When the half is up the whistle goes, unless a team is in the middle of
+  // an attack: then the referee lets it finish, for a little while at least.
+  const timeUp = world.clock >= MATCH.halfLength;
+  const waitedLongEnough = world.clock >= MATCH.halfLength + MATCH.longestAddedTime;
+  // A goal just scored is celebrated and replayed first; the whistle goes in place of the kick-off.
+  const celebrating = world.phase === 'goal';
+  if (timeUp && !celebrating && (waitedLongEnough || !isAttackOn(world))) {
     endHalf(world);
     return;
   }
@@ -109,6 +114,22 @@ function holdBallInNet(ball: Ball, dt: number): void {
   ball.vel.y = damp(ball.vel.y, 0, 6, dt);
 }
 
+/**
+ * Is either team attacking right now? That is: the ball is in play, in the
+ * end of the pitch a team is attacking, and that team has it (or was the
+ * last to kick it, so a shot or a cross on its way counts). The attack is
+ * over when the ball goes out, comes back up the pitch, or the other team
+ * or their keeper gets hold of it.
+ */
+function isAttackOn(world: World): boolean {
+  if (world.phase !== 'play') return false;
+  for (const team of TEAM_IDS) {
+    const fromTheirGoalLine = HALF_LENGTH - world.ball.pos.x * attackDirection(team);
+    if (world.teams[team].hasBall && fromTheirGoalLine < MATCH.attackZone) return true;
+  }
+  return false;
+}
+
 /** Own-half positions for kick-off, as distances from the team's own goal line. */
 const KICK_OFF = { backLine: 14, frontLine: 46, width: 0.8 } as const;
 
@@ -160,6 +181,7 @@ export function setUpKickOff(world: World): void {
     player.action = 'none';
     player.stunTimer = 0;
     player.tackleCooldown = 0;
+    player.skillCooldown = 0;
 
     // The most advanced, most central player of the kicking team takes it.
     if (slot && player.team === world.kickOffTeam) {
