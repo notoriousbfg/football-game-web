@@ -35,6 +35,8 @@ const SHAPES: Record<string, number[]> = {
 const GROUPS: Record<string, keyof typeof SHAPES> = {
   LB: 'FB',
   RB: 'FB',
+  LWB: 'FB',
+  RWB: 'FB',
   LW: 'W',
   RW: 'W',
   LM: 'W',

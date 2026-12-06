@@ -1,3 +1,4 @@
+import { dropdown } from './dom';
 import { overallOf, passingOf, shootingOf, type SquadPlayer } from '../sim/attributes';
 import { attributeList, compared } from './attributeList';
 import { FORMATIONS, type FormationName } from '../sim/formations';
@@ -81,14 +82,12 @@ export class LineupScreen {
     this.close.textContent = picking ? 'START MATCH (L)' : 'BACK TO MATCH (L)';
     this.close.classList.toggle('start', picking);
 
+    const names = Object.keys(FORMATIONS) as FormationName[];
     this.formations.replaceChildren(
-      ...Object.keys(FORMATIONS).map((name) => {
-        const button = element('button', name === state.formationName ? 'chosen' : '', formationLabel(name));
-        button.addEventListener('click', () => {
-          changeFormation(world, USER_TEAM, name as FormationName);
-          this.draw();
-        });
-        return button;
+      element('span', '', 'FORMATION'),
+      dropdown(names.map(formationLabel), names.indexOf(state.formationName), (index) => {
+        changeFormation(world, USER_TEAM, names[index]);
+        this.draw();
       }),
     );
 

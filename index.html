@@ -356,6 +356,21 @@
         cursor: pointer;
       }
 
+      /* A dropdown list, on any screen: styled to sit beside the buttons. */
+      select.dropdown {
+        padding: 6px 10px;
+        font: inherit;
+        letter-spacing: inherit;
+        color: #fff;
+        background: #232b3a;
+        border: 2px solid transparent;
+        cursor: pointer;
+      }
+
+      select.dropdown:hover {
+        border-color: #8a93a6;
+      }
+
       .screen button:hover {
         border-color: #8a93a6;
       }
@@ -794,6 +809,7 @@
 
       #lineup-formations {
         display: flex;
+        align-items: center;
         gap: 8px;
         margin-left: auto;
       }

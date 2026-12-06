@@ -1,7 +1,7 @@
 import type { ClubChoices } from '../career/newCareer';
 import { FORMATIONS, type FormationName } from '../sim/formations';
 import { STYLES, type StyleName } from '../sim/tactics';
-import { button, element } from './dom';
+import { button, dropdown, element } from './dom';
 
 /** The colours a new club's shirts and shorts can be. */
 const SHIRTS = ['#b8322e', '#d8762a', '#d8b23a', '#4f9a5c', '#3a8a8a', '#2f5fa8', '#24345a', '#7a3a9a', '#7a2a3c', '#e6e4dc', '#1e1e22'];
@@ -55,7 +55,7 @@ export function askAboutClub(): Promise<ClubChoices | null> {
     const shorts = swatches(SHORTS, choices.colours.shorts, (colour) => (choices.colours.shorts = colour));
 
     const formations = Object.keys(FORMATIONS) as FormationName[];
-    const formation = options(
+    const formation = dropdown(
       formations.map((each) => each.split('').join('-')),
       formations.indexOf(choices.formation),
       (index) => (choices.formation = formations[index]),
