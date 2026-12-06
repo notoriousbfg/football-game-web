@@ -12,6 +12,21 @@ npm run dev
 
 Open the address it prints. Press `F` for fullscreen.
 
+## The 3D experiment (this branch)
+
+On the `3d` branch the match is drawn in 3D with the
+[three.js](https://threejs.org) library: jointed player models, a stadium
+with a crowd, floodlights and shadows, and a broadcast-style camera. The
+rules, the menus and the career are untouched: only the picture of the
+match is different.
+
+The original pixel-art picture is still there. Add `?2d` to the page's
+address to play with it instead.
+
+The 3D renderer is in `src/render3d/`, one part per file (`renderer3d.ts`
+lists them). The camera's settings are `VIEW_3D` in `src/config.ts`; how
+each movement looks is in `src/render3d/pose.ts`.
+
 ## Publishing
 
 Every push to `main` builds the game and publishes it to GitHub Pages

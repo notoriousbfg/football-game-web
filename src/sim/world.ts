@@ -33,6 +33,7 @@ import {
 import { createRecorder, noteStrike, record, updateReplay } from './replay';
 import { limitAim, updateRestart } from './restarts';
 import { STYLES } from './tactics';
+import { holdOffOpponents } from './shield';
 import { updateTackle } from './tackle';
 import { TEAM_IDS, type Player, type TeamId, type TeamState, type World } from './types';
 
@@ -69,6 +70,7 @@ export function createWorld(yours: Squad, opponent: Squad): World {
       move: 'none',
       goTo: { x: 0, y: 0 },
       tackleCooldown: 0,
+      heldBack: 1,
       fitness: 1,
       energy: 1,
       exhausted: false,
@@ -136,6 +138,7 @@ export function createWorld(yours: Squad, opponent: Squad): World {
     controlled: players[0],
     autoSwitchedFor: null,
     charge: { kind: null, time: 0, armed: true },
+    tacklePressedAt: -Infinity,
     passTarget: null,
     offsideSuspects: new Set(),
     pendingOffside: null,
@@ -183,6 +186,7 @@ export function stepWorld(world: World, intent: Intent, dt: number): void {
   for (const team of TEAM_IDS) planTeam(world, team);
 
   // ...then move everybody.
+  holdOffOpponents(world);
   for (const player of world.players) {
     player.kickTimer = Math.max(0, player.kickTimer - dt);
     player.stunTimer = Math.max(0, player.stunTimer - dt);

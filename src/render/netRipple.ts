@@ -84,6 +84,16 @@ export class NetRipple {
     return points;
   }
 
+  /** Is the net of the goal at `end` moving right now? */
+  isRippling(end: number): boolean {
+    return end === this.end;
+  }
+
+  /** Where a point of the rippling net is right now (for the 3D picture, which moves every point of its net). */
+  pointNow(point: Point3): Point3 {
+    return this.moved(point);
+  }
+
   /** Where a point of the netting is right now. */
   private moved(point: Point3): Point3 {
     const [x, y, z] = point;

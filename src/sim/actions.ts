@@ -124,8 +124,9 @@ function isHeld(intent: Intent, kind: KickKind): boolean {
 
 /**
  * Without the ball, shoot is the tackle button and shoot + lob is a slide.
- * Fingers rarely land on two keys in the same instant, so pressing lob just
- * after shoot upgrades the standing tackle to a slide.
+ * Fingers rarely land on two keys in the same instant, so the two count as
+ * pressed together if lob follows shoot within `TACKLE.chordWindow`: whether
+ * or not that first press had already started a standing tackle.
  *
  * A standing tackle needs an opponent on the ball. Otherwise the same key
  * press is left alone, because it may be calling for a header.
@@ -135,9 +136,16 @@ function handleTackleButtons(world: World, player: Player, intent: Intent): void
   const { owner } = world.ball;
   const opponentHasBall = owner !== null && owner.team !== player.team;
 
-  if (player.action === 'none' && intent.tackle) {
-    if (intent.lob) startSlideTackle(player, world.ball);
-    else if (opponentHasBall) startStandingTackle(player);
+  // Both keys down, with the tackle key pressed only a moment ago (or just now): a slide.
+  if (intent.tackle) world.tacklePressedAt = world.time;
+  const both = intent.shoot && intent.lob;
+  const together = both && world.time - world.tacklePressedAt <= TACKLE.chordWindow;
+
+  if (player.action === 'none' && together) {
+    startSlideTackle(player, world.ball);
+    world.tacklePressedAt = -Infinity;
+  } else if (player.action === 'none' && intent.tackle) {
+    if (opponentHasBall) startStandingTackle(player);
   } else if (player.action === 'standingTackle' && player.actionTime < TACKLE.chordWindow && intent.lob) {
     startSlideTackle(player, world.ball);
   }

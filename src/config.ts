@@ -55,6 +55,33 @@ export const VIEW = {
   cameraLead: 0.35,
 } as const;
 
+/**
+ * The 3D picture's main camera (render3d/matchCamera.ts): high in the stand
+ * behind the near touchline, like the main camera of a TV broadcast.
+ */
+export const VIEW_3D = {
+  /** How high up it is, and how far back from the near touchline, in metres. */
+  height: 27,
+  behindTouchline: 36,
+  /** How much it sees from top to bottom. Smaller is more zoomed in. */
+  fieldOfView: degrees(20),
+  /**
+   * How it follows play up and down the pitch. At 1 it slides along level
+   * with the ball and always looks straight across; at 0 it stays at the
+   * halfway line and turns to look.
+   */
+  slide: 0.93,
+  /** How much it tilts to follow the ball across the pitch: 1 keeps the ball dead centre. */
+  followAcross: 0.75,
+  /** It stops following this far short of each goal line, so the picture isn't half stand. */
+  stopShortOfGoalLine: 14,
+  /** How quickly it catches up with the ball, and how many seconds ahead of the ball it looks. */
+  stiffness: 3.5,
+  lead: 0.35,
+  /** After a goal it zooms in on the scorer: the field of view is multiplied by this. */
+  celebrationZoom: 0.5,
+} as const;
+
 /** The bird's-eye view in the corner of the screen. Sizes in game pixels. */
 export const MINIMAP = {
   pixelsPerMetre: 2.25,
@@ -336,6 +363,26 @@ export const KICK = {
   shotPlacement: [0.2, 0.75],
 } as const;
 
+/**
+ * Holding off: a player on the ball uses their body and an arm to keep an
+ * opponent at bay (see sim/shield.ts). The opponent can't get past them at
+ * full speed. Both teams' players do it, by the same rules.
+ */
+export const SHIELD = {
+  /** An opponent this close to the player on the ball can be held off, in metres, */
+  reach: 1.5,
+  /** unless they are in front of them, within this angle of the way the player faces. */
+  frontArc: degrees(55),
+  /**
+   * How much it slows the opponent: their top speed is multiplied by
+   * something between 1 (not at all) and `slowest`. Where in between
+   * depends on the two players' `physical` attributes: evenly matched is
+   * halfway, and `fullEdge` times as strong gets the full effect.
+   */
+  slowest: 0.78,
+  fullEdge: 1.4,
+} as const;
+
 /** Through-balls: chips into the space ahead of a team-mate (see sim/through.ts). */
 export const THROUGH = {
   /** Pass and lob pressed within this many seconds of each other count as pressed together. */
@@ -509,8 +556,11 @@ export const TACKLE = {
   standingWindow: 0.5,
   /** Total time a standing tackle takes, including the recovery after a miss. */
   standingDuration: 0.55,
-  /** Pressing shoot this soon after tackle still counts as pressing both together. */
-  chordWindow: 0.1,
+  /**
+   * Pressing lob this soon after shoot still counts as pressing both together, for a slide.
+   * A standing tackle can't reach the ball until this long after it starts, for the same reason.
+   */
+  chordWindow: 0.12,
 
   /** Speed at the start of a slide. Friction then slows it to a stop. */
   slideSpeed: 9.5,

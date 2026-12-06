@@ -47,7 +47,9 @@ export function updateTackle(world: World, player: Player, dt: number): void {
   const live = world.phase === 'play';
 
   if (player.action === 'standingTackle') {
-    const canWin = live && player.actionTime <= TACKLE.standingWindow && ball.owner !== null;
+    // It can't connect in its very first moment: that is when a second key may still turn it into a slide.
+    const begun = player.actionTime > TACKLE.chordWindow;
+    const canWin = live && begun && player.actionTime <= TACKLE.standingWindow && ball.owner !== null;
     if (canWin && isWinnable(ball, player, TACKLE.standingReach)) {
       // In range: now it is the tackler's tackling against the dribbler's
       // dribbling. One roll per tackle, and the tackler wins a tie. From the

@@ -22,6 +22,8 @@ export function movePlayer(player: Player, move: Vec2, maxSpeed: number, dt: num
   const { vel } = player;
   const wantsToMove = move.x !== 0 || move.y !== 0;
 
+  // Someone being held off by the player on the ball can't reach their full speed.
+  maxSpeed *= player.heldBack;
   const changeX = move.x * maxSpeed - vel.x;
   const changeY = move.y * maxSpeed - vel.y;
   const change = Math.hypot(changeX, changeY);

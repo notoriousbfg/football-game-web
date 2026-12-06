@@ -14,6 +14,7 @@ import { LineupScreen } from './render/lineupScreen';
 import { askAboutClub } from './render/newClubScreen';
 import { addKits, kitsFrom } from './render/palette';
 import { Renderer } from './render/renderer';
+import { Renderer3D } from './render3d/renderer3d';
 import { chooseFixture } from './render/teamSelect';
 import { TransfersScreen } from './render/transfersScreen';
 import { squadOf, type Squad } from './sim/attributes';
@@ -42,6 +43,12 @@ import { createWorld, stepWorld } from './sim/world';
  */
 const BACK_TO_CAREER = 'football.backToCareer';
 
+/**
+ * The match is drawn in 3D. Adding ?2d to the page's address draws it with
+ * the original pixel-art renderer instead: same match, different picture.
+ */
+const PIXEL_ART = new URLSearchParams(location.search).has('2d');
+
 /** Moments in a match that whoever started it may want to hear about. */
 interface MatchEvents {
   /** The team has been picked and the match is under way. */
@@ -56,7 +63,7 @@ function startMatch(yours: Squad, opponent: Squad, events: MatchEvents = {}): vo
 
   const world = createWorld(yours, opponent);
   const keyboard = new Keyboard(window);
-  const renderer = new Renderer(canvas, world);
+  const renderer = PIXEL_ART ? new Renderer(canvas, world) : new Renderer3D(canvas, world);
   const hud = new Hud();
   const lineup = new LineupScreen(world);
   // The match starts on the line-up screen, so the team can be picked before kick-off.

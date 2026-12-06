@@ -86,6 +86,8 @@ export interface Player {
   skillCooldown: number;
   /** Seconds left during which the player can't move or touch the ball (just been tackled). */
   stunTimer: number;
+  /** Their top speed is multiplied by this: below 1 while the player on the ball is holding them off (see shield.ts). */
+  heldBack: number;
 }
 
 export interface Ball {
@@ -208,6 +210,8 @@ export interface World {
   /** The opponent on the ball the last time the game chose your player for you (see autoSwitch in actions.ts). */
   autoSwitchedFor: Player | null;
   charge: Charge;
+  /** When the tackle key was last pressed (in `time`), so a slide's second key can arrive a moment later. */
+  tacklePressedAt: number;
   /** The team-mate a pass would lock on to right now, if any. */
   passTarget: Player | null;
   score: Record<TeamId, number>;
